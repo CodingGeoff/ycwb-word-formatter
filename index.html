@@ -2,9 +2,8 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Word 文档格式化工具</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>羊城晚报返稿工具</title>
     <style>
         :root {
             --primary: #4f46e5;
@@ -15,8 +14,10 @@
             --text-light: #64748b;
             --border: #e2e8f0;
             --success: #10b981;
+            --success-bg: #ecfdf5;
             --warning: #f59e0b;
             --error: #ef4444;
+            --error-bg: #fef2f2;
             --radius: 12px;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -26,1083 +27,662 @@
             color: var(--text);
             line-height: 1.6;
             min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom, 20px);
         }
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 32px 20px;
-        }
-        header {
-            text-align: center;
-            margin-bottom: 32px;
-        }
-        header h1 {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--text);
-            margin-bottom: 8px;
-        }
-        header p {
-            color: var(--text-light);
-            font-size: 15px;
-        }
+        .container { max-width: 640px; margin: 0 auto; padding: 20px 16px; }
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 21px; font-weight: 700; margin-bottom: 4px; }
+        header p { color: var(--text-light); font-size: 13px; }
+
         .card {
             background: var(--card);
             border-radius: var(--radius);
             border: 1px solid var(--border);
-            padding: 24px;
-            margin-bottom: 20px;
+            padding: 18px;
+            margin-bottom: 14px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.04);
         }
+
+        /* Config */
+        .config-toggle {
+            display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; user-select: none;
+        }
+        .config-toggle h2 { font-size: 15px; font-weight: 600; }
+        .config-toggle .status {
+            font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500;
+        }
+        .status.ok { background: var(--success-bg); color: #065f46; }
+        .status.warn { background: #fffbeb; color: #92400e; }
+        .config-body { display: none; margin-top: 14px; }
+        .config-body.show { display: block; }
+
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; font-size: 13px; color: var(--text-light); font-weight: 500; margin-bottom: 3px; }
+        .form-group input {
+            width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 14px; outline: none; transition: border-color 0.2s;
+        }
+        .form-group input:focus { border-color: var(--primary); }
+        .form-group .hint { font-size: 11px; color: var(--text-light); margin-top: 2px; }
+
+        .config-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+        /* Upload */
         .upload-area {
-            border: 2px dashed var(--border);
-            border-radius: var(--radius);
-            padding: 48px 24px;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.2s;
-            position: relative;
+            border: 2px dashed var(--border); border-radius: var(--radius);
+            padding: 28px 16px; text-align: center; cursor: pointer;
+            transition: all 0.2s; position: relative;
         }
-        .upload-area:hover, .upload-area.dragover {
-            border-color: var(--primary);
-            background: #f0f0ff;
+        .upload-area:hover, .upload-area.dragover { border-color: var(--primary); background: #f0f0ff; }
+        .upload-area .icon { font-size: 32px; margin-bottom: 6px; }
+        .upload-area h3 { font-size: 14px; margin-bottom: 3px; }
+        .upload-area p { color: var(--text-light); font-size: 12px; }
+        .upload-area input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+        .pending-list { margin-top: 12px; }
+        .pending-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 8px 10px; background: #f8fafc; border-radius: 6px; margin-bottom: 5px; font-size: 13px;
         }
-        .upload-area svg {
-            width: 48px;
-            height: 48px;
-            color: var(--text-light);
-            margin-bottom: 12px;
-        }
-        .upload-area h3 {
-            font-size: 16px;
-            margin-bottom: 4px;
-        }
-        .upload-area p {
-            color: var(--text-light);
-            font-size: 14px;
-        }
-        .upload-area input[type="file"] {
-            position: absolute;
-            inset: 0;
-            opacity: 0;
-            cursor: pointer;
-        }
-        .file-info {
-            display: none;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 16px;
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
-            border-radius: 8px;
-            margin-top: 16px;
-        }
-        .file-info.show { display: flex; }
-        .file-info .file-icon { font-size: 24px; }
-        .file-info .file-name { flex: 1; font-size: 14px; font-weight: 500; }
-        .file-info .file-size { color: var(--text-light); font-size: 13px; }
-        .file-info .file-remove {
-            cursor: pointer;
-            color: var(--error);
-            font-size: 18px;
-            padding: 4px;
-        }
-        .settings-toggle {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            cursor: pointer;
-            user-select: none;
-        }
-        .settings-toggle h2 {
-            font-size: 18px;
-            font-weight: 600;
-        }
-        .settings-toggle .arrow {
-            transition: transform 0.2s;
-            font-size: 20px;
-            color: var(--text-light);
-        }
-        .settings-toggle .arrow.open { transform: rotate(180deg); }
-        .settings-content {
-            display: none;
-            margin-top: 20px;
-        }
-        .settings-content.show { display: block; }
-        .settings-group {
-            margin-bottom: 20px;
-            padding-bottom: 20px;
-            border-bottom: 1px solid var(--border);
-        }
-        .settings-group:last-child {
-            margin-bottom: 0;
-            padding-bottom: 0;
-            border-bottom: none;
-        }
-        .settings-group h3 {
-            font-size: 15px;
-            font-weight: 600;
-            margin-bottom: 12px;
-            color: var(--primary);
-        }
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            margin-bottom: 10px;
-        }
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-        .form-group label {
-            font-size: 13px;
-            color: var(--text-light);
-            font-weight: 500;
-        }
-        .form-group input, .form-group select {
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        .form-group input:focus, .form-group select:focus {
-            border-color: var(--primary);
-        }
-        .checkbox-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-        }
-        .checkbox-group input[type="checkbox"] {
-            width: 16px;
-            height: 16px;
-            accent-color: var(--primary);
-        }
-        .checkbox-group label {
-            font-size: 14px;
-            cursor: pointer;
-        }
+        .pending-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pending-item .size { color: var(--text-light); font-size: 11px; flex-shrink: 0; }
+        .pending-item .remove { color: var(--error); cursor: pointer; font-size: 15px; flex-shrink: 0; padding: 2px 4px; }
+
+        /* Buttons */
         .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 12px 24px;
-            border: none;
-            border-radius: 8px;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            width: 100%;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 12px 20px; border: none; border-radius: 10px;
+            font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+            width: 100%; -webkit-tap-highlight-color: transparent;
         }
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-        }
+        .btn-primary { background: var(--primary); color: white; }
         .btn-primary:hover { background: var(--primary-hover); }
-        .btn-primary:disabled {
-            background: #94a3b8;
-            cursor: not-allowed;
-        }
-        .btn-success {
-            background: var(--success);
-            color: white;
-        }
+        .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+        .btn-success { background: var(--success); color: white; }
         .btn-success:hover { background: #059669; }
-        .log-area {
-            display: none;
-            margin-top: 20px;
-            padding: 16px;
-            background: #f8fafc;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            max-height: 200px;
-            overflow-y: auto;
-            font-size: 13px;
-            font-family: 'SF Mono', 'Consolas', monospace;
+        .btn-outline { background: white; color: var(--primary); border: 2px solid var(--primary); }
+        .btn-outline:hover { background: #f0f0ff; }
+        .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 8px; width: auto; }
+        .btn-danger { background: var(--error); color: white; }
+
+        /* Download section */
+        .dl-section { display: none; }
+        .dl-section.show { display: block; }
+        .dl-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .dl-header h2 { font-size: 16px; font-weight: 600; }
+        .dl-header .count { font-size: 13px; color: var(--text-light); }
+        .dl-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+
+        .file-row {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+            margin-bottom: 6px; transition: background 0.15s;
         }
-        .log-area.show { display: block; }
-        .log-entry {
-            padding: 2px 0;
-            color: var(--text-light);
+        .file-row:hover { background: #f8fafc; }
+        .file-row.selected { border-color: var(--primary); background: #f0f0ff; }
+        .file-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); flex-shrink: 0; }
+        .file-row .info { flex: 1; min-width: 0; }
+        .file-row .fname { font-size: 13px; font-weight: 500; word-break: break-all; }
+        .file-row .fmeta { font-size: 11px; color: var(--text-light); margin-top: 1px; }
+        .file-row .dl-btn {
+            flex-shrink: 0; padding: 6px 12px; border: none; border-radius: 6px;
+            background: var(--primary); color: white; font-size: 12px; font-weight: 600;
+            cursor: pointer; text-decoration: none;
         }
-        .log-entry.success { color: var(--success); }
-        .log-entry.error { color: var(--error); }
-        .log-entry.info { color: var(--primary); }
-        .progress-bar {
-            display: none;
-            width: 100%;
-            height: 4px;
-            background: var(--border);
-            border-radius: 2px;
-            margin-top: 12px;
-            overflow: hidden;
+        .file-row .dl-btn:hover { background: var(--primary-hover); }
+
+        /* Loading */
+        .loading-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.45); z-index: 100;
+            align-items: center; justify-content: center;
         }
-        .progress-bar.show { display: block; }
-        .progress-bar .fill {
-            height: 100%;
-            background: var(--primary);
-            border-radius: 2px;
-            transition: width 0.3s;
-            width: 0%;
+        .loading-overlay.show { display: flex; }
+        .loading-box {
+            background: white; border-radius: 14px; padding: 28px 32px;
+            text-align: center; max-width: 300px;
         }
-        .download-section {
-            display: none;
-            text-align: center;
-            margin-top: 20px;
+        .spinner {
+            width: 36px; height: 36px; border: 3px solid var(--border);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 0.7s linear infinite; margin: 0 auto 14px;
         }
-        .download-section.show { display: block; }
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 12px;
-            margin-bottom: 16px;
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-box p { font-size: 14px; }
+        .loading-box .sub { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+        .progress-text { font-size: 13px; color: var(--text-light); margin-top: 8px; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 20px; left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--text); color: white;
+            padding: 10px 22px; border-radius: 8px; font-size: 13px;
+            z-index: 200; transition: transform 0.3s; max-width: 90vw; text-align: center;
         }
-        .summary-item {
-            text-align: center;
-            padding: 12px;
-            background: #f8fafc;
-            border-radius: 8px;
-        }
-        .summary-item .value {
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--primary);
-        }
-        .summary-item .label {
-            font-size: 12px;
-            color: var(--text-light);
-            margin-top: 2px;
-        }
-        @media (max-width: 600px) {
-            .form-row { grid-template-columns: 1fr; }
-            .container { padding: 16px; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .container { padding: 14px 10px; }
+            header h1 { font-size: 19px; }
         }
     </style>
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>📝 Word 文档格式化工具</h1>
-            <p>上传 Word 文档 → 自动调整格式 → 同意所有修订 → 下载</p>
+            <h1>📰 羊城晚报返稿工具</h1>
+            <p>上传文档到 GitHub → AI 处理后 → 下载返稿</p>
         </header>
 
-        <!-- Upload Area -->
+        <!-- Config -->
         <div class="card">
+            <div class="config-toggle" id="configToggle">
+                <h2>⚙️ 仓库配置</h2>
+                <span class="status warn" id="configStatus">未配置</span>
+            </div>
+            <div class="config-body" id="configBody">
+                <div class="form-group">
+                    <label>GitHub Token</label>
+                    <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+                    <div class="hint">需要 repo 权限的 Personal Access Token</div>
+                </div>
+                <div class="form-group">
+                    <label>仓库（owner/repo）</label>
+                    <input type="text" id="repoInput" placeholder="例如：CodingGeoff/ycwb-word-formatter">
+                </div>
+                <div class="form-group">
+                    <label>分支</label>
+                    <input type="text" id="branchInput" placeholder="默认 main" value="main">
+                </div>
+                <div class="config-actions">
+                    <button class="btn btn-primary btn-sm" id="saveConfigBtn" style="flex:1;">💾 保存配置</button>
+                    <button class="btn btn-outline btn-sm" id="testConfigBtn" style="flex:1;">🔍 测试连接</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload -->
+        <div class="card">
+            <h2 style="font-size:16px; font-weight:600; margin-bottom:10px;">📤 上传到 before/</h2>
             <div class="upload-area" id="uploadArea">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 16V4m0 0L8 8m4-4l4 4M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>
-                </svg>
+                <div class="icon">📄</div>
                 <h3>点击或拖拽上传 Word 文档</h3>
-                <p>支持 .docx 格式</p>
-                <input type="file" id="fileInput" accept=".docx">
+                <p>支持多个 .docx 文件</p>
+                <input type="file" id="fileInput" accept=".docx" multiple>
             </div>
-            <div class="file-info" id="fileInfo">
-                <span class="file-icon">📄</span>
-                <span class="file-name" id="fileName"></span>
-                <span class="file-size" id="fileSize"></span>
-                <span class="file-remove" id="fileRemove">✕</span>
-            </div>
-            <div class="progress-bar" id="progressBar">
-                <div class="fill" id="progressFill"></div>
-            </div>
+            <div class="pending-list" id="pendingList" style="display:none"></div>
+            <button class="btn btn-primary" id="uploadBtn" disabled style="margin-top:12px;">
+                🚀 上传到 GitHub
+            </button>
         </div>
 
-        <!-- Settings Panel -->
-        <div class="card">
-            <div class="settings-toggle" id="settingsToggle">
-                <h2>⚙️ 格式设置</h2>
-                <span class="arrow open" id="settingsArrow">▼</span>
+        <!-- Download -->
+        <div class="card dl-section" id="dlSection">
+            <div class="dl-header">
+                <h2>📥 from after/</h2>
+                <span class="count" id="dlCount"></span>
             </div>
-            <div class="settings-content show" id="settingsContent">
-                <!-- Heading Settings -->
-                <div class="settings-group">
-                    <h3>📌 标题格式</h3>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>字体</label>
-                            <input type="text" id="headingFont" value="宋体">
-                        </div>
-                        <div class="form-group">
-                            <label>字号</label>
-                            <select id="headingSize">
-                                <option value="18">初号 (18pt)</option>
-                                <option value="15">一号 (15pt)</option>
-                                <option value="12.5">二号 (12.5pt)</option>
-                                <option value="11">三号 (11pt)</option>
-                                <option value="10">四号 (10pt)</option>
-                                <option value="24" selected>小四 (12pt)</option>
-                                <option value="custom">自定义...</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="checkbox-group">
-                            <input type="checkbox" id="headingBold" checked>
-                            <label for="headingBold">加粗</label>
-                        </div>
-                        <div class="checkbox-group">
-                            <input type="checkbox" id="headingCenter" checked>
-                            <label for="headingCenter">居中对齐</label>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Body Settings -->
-                <div class="settings-group">
-                    <h3>📖 正文格式</h3>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>中文字体</label>
-                            <input type="text" id="bodyFontCJK" value="宋体">
-                        </div>
-                        <div class="form-group">
-                            <label>英文/数字字体</label>
-                            <input type="text" id="bodyFontAscii" value="Times New Roman">
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>字号</label>
-                            <select id="bodySize">
-                                <option value="21">五号 (10.5pt)</option>
-                                <option value="18">小五 (9pt)</option>
-                                <option value="28">四号 (14pt)</option>
-                                <option value="24" selected>小四 (12pt)</option>
-                                <option value="32">三号 (16pt)</option>
-                                <option value="custom">自定义...</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>首行缩进（字符数）</label>
-                            <input type="number" id="bodyIndent" value="2" min="0" max="10" step="0.5">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tracked Changes Settings -->
-                <div class="settings-group">
-                    <h3>📋 修订与批注处理</h3>
-                    <div class="checkbox-group">
-                        <input type="checkbox" id="acceptChanges" checked>
-                        <label for="acceptChanges">同意所有修订（自动变更标注）</label>
-                    </div>
-                    <div class="checkbox-group">
-                        <input type="checkbox" id="removeComments">
-                        <label for="removeComments">删除所有批注（备注）</label>
-                    </div>
-                    <div class="checkbox-group">
-                        <input type="checkbox" id="formatHeadings" checked>
-                        <label for="formatHeadings">应用标题格式</label>
-                    </div>
-                    <div class="checkbox-group">
-                        <input type="checkbox" id="formatBody" checked>
-                        <label for="formatBody">应用正文格式</label>
-                    </div>
-                </div>
+            <div class="dl-actions">
+                <button class="btn btn-sm btn-outline" id="selectAllBtn" style="flex:1;">☑ 全选</button>
+                <button class="btn btn-sm btn-outline" id="deselectAllBtn" style="flex:1;">☐ 取消全选</button>
             </div>
-        </div>
-
-        <!-- Process Button -->
-        <button class="btn btn-primary" id="processBtn" disabled>
-            <span>🔄</span> 处理文档
-        </button>
-
-        <!-- Log Area -->
-        <div class="log-area" id="logArea"></div>
-
-        <!-- Download Section -->
-        <div class="download-section" id="downloadSection">
-            <div class="summary" id="summary"></div>
-            <button class="btn btn-success" id="downloadBtn">
-                <span>⬇️</span> 下载处理后的文档
+            <div id="dlFileList"></div>
+            <button class="btn btn-success" id="downloadSelBtn" disabled style="margin-top:12px;">
+                ⬇️ 下载选中文件
+            </button>
+            <button class="btn btn-outline" id="refreshBtn" style="margin-top:8px;">
+                🔄 刷新列表
             </button>
         </div>
     </div>
 
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-box">
+            <div class="spinner"></div>
+            <p id="loadingMsg">处理中...</p>
+            <p class="sub" id="loadingSub"></p>
+            <p class="progress-text" id="progressText"></p>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
     <script>
-    // ===================== Constants =====================
-    const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-    const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-    const CT_NS = 'http://schemas.openxmlformats.org/package/2006/content-types';
+    // ==================== State ====================
+    let config = { token: '', repo: '', branch: 'main' };
+    let pendingFiles = [];
+    let afterFiles = [];
 
-    // ===================== State =====================
-    let uploadedFile = null;
-    let processedBlob = null;
-    let processedFileName = '';
+    // ==================== DOM ====================
+    const $ = id => document.getElementById(id);
+    const configToggle = $('configToggle');
+    const configStatus = $('configStatus');
+    const configBody = $('configBody');
+    const tokenInput = $('tokenInput');
+    const repoInput = $('repoInput');
+    const branchInput = $('branchInput');
+    const saveConfigBtn = $('saveConfigBtn');
+    const testConfigBtn = $('testConfigBtn');
+    const uploadArea = $('uploadArea');
+    const fileInput = $('fileInput');
+    const pendingList = $('pendingList');
+    const uploadBtn = $('uploadBtn');
+    const dlSection = $('dlSection');
+    const dlCount = $('dlCount');
+    const dlFileList = $('dlFileList');
+    const selectAllBtn = $('selectAllBtn');
+    const deselectAllBtn = $('deselectAllBtn');
+    const downloadSelBtn = $('downloadSelBtn');
+    const refreshBtn = $('refreshBtn');
+    const loadingOverlay = $('loadingOverlay');
+    const loadingMsg = $('loadingMsg');
+    const loadingSub = $('loadingSub');
+    const progressText = $('progressText');
+    const toast = $('toast');
 
-    // ===================== DOM Elements =====================
-    const uploadArea = document.getElementById('uploadArea');
-    const fileInput = document.getElementById('fileInput');
-    const fileInfo = document.getElementById('fileInfo');
-    const fileName = document.getElementById('fileName');
-    const fileSize = document.getElementById('fileSize');
-    const fileRemove = document.getElementById('fileRemove');
-    const settingsToggle = document.getElementById('settingsToggle');
-    const settingsArrow = document.getElementById('settingsArrow');
-    const settingsContent = document.getElementById('settingsContent');
-    const processBtn = document.getElementById('processBtn');
-    const logArea = document.getElementById('logArea');
-    const progressBar = document.getElementById('progressBar');
-    const progressFill = document.getElementById('progressFill');
-    const downloadSection = document.getElementById('downloadSection');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const summaryDiv = document.getElementById('summary');
+    // ==================== Init ====================
+    function loadConfig() {
+        const saved = localStorage.getItem('ycwb_config');
+        if (saved) {
+            try {
+                config = JSON.parse(saved);
+                tokenInput.value = config.token || '';
+                repoInput.value = config.repo || '';
+                branchInput.value = config.branch || 'main';
+            } catch(e) {}
+        }
+        updateConfigStatus();
+    }
 
-    // ===================== Event Listeners =====================
-    // File upload
-    uploadArea.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadArea.classList.add('dragover');
+    function saveConfig() {
+        config.token = tokenInput.value.trim();
+        config.repo = repoInput.value.trim();
+        config.branch = branchInput.value.trim() || 'main';
+        localStorage.setItem('ycwb_config', JSON.stringify(config));
+        updateConfigStatus();
+        showToast('✅ 配置已保存');
+    }
+
+    function updateConfigStatus() {
+        if (config.token && config.repo) {
+            configStatus.textContent = '✓ 已配置';
+            configStatus.className = 'status ok';
+        } else {
+            configStatus.textContent = '未配置';
+            configStatus.className = 'status warn';
+        }
+    }
+
+    loadConfig();
+
+    // ==================== Events ====================
+    configToggle.addEventListener('click', () => {
+        configBody.classList.toggle('show');
     });
-    uploadArea.addEventListener('dragleave', () => {
-        uploadArea.classList.remove('dragover');
-    });
+    saveConfigBtn.addEventListener('click', (e) => { e.stopPropagation(); saveConfig(); });
+    testConfigBtn.addEventListener('click', (e) => { e.stopPropagation(); testConnection(); });
+
+    // Upload
+    uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
     uploadArea.addEventListener('drop', (e) => {
         e.preventDefault();
         uploadArea.classList.remove('dragover');
-        const files = e.dataTransfer.files;
-        if (files.length > 0) handleFile(files[0]);
+        addPendingFiles(Array.from(e.dataTransfer.files));
     });
     fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) handleFile(e.target.files[0]);
-    });
-    fileRemove.addEventListener('click', () => {
-        uploadedFile = null;
-        fileInfo.classList.remove('show');
-        processBtn.disabled = true;
+        addPendingFiles(Array.from(e.target.files));
         fileInput.value = '';
-        downloadSection.classList.remove('show');
     });
+    uploadBtn.addEventListener('click', uploadToGithub);
 
-    // Settings toggle
-    settingsToggle.addEventListener('click', () => {
-        settingsContent.classList.toggle('show');
-        settingsArrow.classList.toggle('open');
-    });
+    // Download
+    selectAllBtn.addEventListener('click', () => toggleAll(true));
+    deselectAllBtn.addEventListener('click', () => toggleAll(false));
+    downloadSelBtn.addEventListener('click', downloadSelected);
+    refreshBtn.addEventListener('click', loadAfterFiles);
 
-    // Process button
-    processBtn.addEventListener('click', processDocument);
+    // ==================== GitHub API ====================
+    function ghApi(path, options = {}) {
+        const url = `https://api.github.com/repos/${config.repo}${path}`;
+        return fetch(url, {
+            ...options,
+            headers: {
+                'Authorization': `token ${config.token}`,
+                'Accept': 'application/vnd.github.v3+json',
+                ...(options.headers || {}),
+            }
+        });
+    }
 
-    // Download button
-    downloadBtn.addEventListener('click', () => {
-        if (processedBlob) {
-            const url = URL.createObjectURL(processedBlob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = processedFileName;
-            a.click();
-            URL.revokeObjectURL(url);
-        }
-    });
-
-    // ===================== File Handling =====================
-    function handleFile(file) {
-        if (!file.name.toLowerCase().endsWith('.docx')) {
-            alert('请上传 .docx 格式的 Word 文档');
+    async function testConnection() {
+        if (!config.token || !config.repo) {
+            showToast('请先填写 Token 和仓库');
             return;
         }
-        uploadedFile = file;
-        fileName.textContent = file.name;
-        fileSize.textContent = formatFileSize(file.size);
-        fileInfo.classList.add('show');
-        processBtn.disabled = false;
-        downloadSection.classList.remove('show');
-        logArea.classList.remove('show');
-        logArea.innerHTML = '';
-    }
-
-    function formatFileSize(bytes) {
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-    }
-
-    // ===================== Logging =====================
-    function log(message, type = '') {
-        const entry = document.createElement('div');
-        entry.className = 'log-entry' + (type ? ' ' + type : '');
-        entry.textContent = message;
-        logArea.appendChild(entry);
-        logArea.classList.add('show');
-        logArea.scrollTop = logArea.scrollHeight;
-    }
-
-    function setProgress(percent) {
-        progressBar.classList.add('show');
-        progressFill.style.width = percent + '%';
-    }
-
-    // ===================== Settings =====================
-    function getSettings() {
-        const headingSizeSelect = document.getElementById('headingSize');
-        const bodySizeSelect = document.getElementById('bodySize');
-
-        let headingSizeHalfPts = 24; // default 小四 = 12pt = 24 half-points
-        if (headingSizeSelect.value !== 'custom') {
-            headingSizeHalfPts = Math.round(parseFloat(headingSizeSelect.value) * 2);
-        }
-
-        let bodySizeHalfPts = 24;
-        if (bodySizeSelect.value !== 'custom') {
-            bodySizeHalfPts = Math.round(parseFloat(bodySizeSelect.value) * 2);
-        }
-
-        const indentChars = parseFloat(document.getElementById('bodyIndent').value) || 0;
-
-        return {
-            heading: {
-                fontFamily: document.getElementById('headingFont').value || '宋体',
-                size: headingSizeHalfPts,
-                bold: document.getElementById('headingBold').checked,
-                centered: document.getElementById('headingCenter').checked,
-            },
-            body: {
-                fontFamilyCJK: document.getElementById('bodyFontCJK').value || '宋体',
-                fontFamilyAscii: document.getElementById('bodyFontAscii').value || 'Times New Roman',
-                size: bodySizeHalfPts,
-                firstLineIndent: Math.round(indentChars * 100), // hundredths of a character
-            },
-            acceptChanges: document.getElementById('acceptChanges').checked,
-            removeComments: document.getElementById('removeComments').checked,
-            formatHeadings: document.getElementById('formatHeadings').checked,
-            formatBody: document.getElementById('formatBody').checked,
-        };
-    }
-
-    // ===================== XML Helper Functions =====================
-    function getFirstChildNS(parent, ns, localName) {
-        if (!parent) return null;
-        for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
-            if (child.namespaceURI === ns && child.localName === localName) return child;
-        }
-        return null;
-    }
-
-    function getAllChildrenNS(parent, ns, localName) {
-        const results = [];
-        if (!parent) return results;
-        for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
-            if (child.namespaceURI === ns && child.localName === localName) results.push(child);
-        }
-        return results;
-    }
-
-    function getWAttr(elem, localName) {
-        if (!elem) return null;
-        let val = elem.getAttributeNS(W_NS, localName);
-        if (val !== null && val !== undefined && val !== '') return val;
-        val = elem.getAttribute('w:' + localName);
-        if (val !== null && val !== undefined && val !== '') return val;
-        // Try without namespace
-        val = elem.getAttributeNS(null, localName);
-        return val;
-    }
-
-    function setWAttr(xmlDoc, elem, localName, value) {
-        elem.setAttributeNS(W_NS, 'w:' + localName, value);
-    }
-
-    function createWElement(xmlDoc, localName) {
-        return xmlDoc.createElementNS(W_NS, 'w:' + localName);
-    }
-
-    function removeWAttr(elem, localName) {
-        if (elem.hasAttributeNS(W_NS, localName)) {
-            elem.removeAttributeNS(W_NS, localName);
-        }
-        if (elem.hasAttribute('w:' + localName)) {
-            elem.removeAttribute('w:' + localName);
+        showLoading('测试连接中...', `检查 ${config.repo}`);
+        try {
+            const resp = await ghApi('/contents/before?ref=' + config.branch);
+            if (resp.ok) {
+                hideLoading();
+                showToast('✅ 连接成功！仓库可访问');
+                loadAfterFiles();
+            } else {
+                const err = await resp.json();
+                hideLoading();
+                showToast('❌ ' + (err.message || '连接失败'));
+            }
+        } catch(e) {
+            hideLoading();
+            showToast('❌ 网络错误: ' + e.message);
         }
     }
 
-    // ===================== Document Processing =====================
-    async function processDocument() {
-        if (!uploadedFile) return;
+    // ==================== Upload ====================
+    function addPendingFiles(files) {
+        const docx = files.filter(f => f.name.toLowerCase().endsWith('.docx'));
+        if (docx.length === 0) { showToast('请选择 .docx 文件'); return; }
+        // Avoid duplicates
+        for (const f of docx) {
+            if (!pendingFiles.find(p => p.name === f.name && p.size === f.size)) {
+                pendingFiles.push(f);
+            }
+        }
+        renderPending();
+        uploadBtn.disabled = pendingFiles.length === 0;
+    }
 
-        const settings = getSettings();
-        processBtn.disabled = true;
-        logArea.innerHTML = '';
-        logArea.classList.add('show');
-        downloadSection.classList.remove('show');
-        setProgress(0);
+    function removePending(idx) {
+        pendingFiles.splice(idx, 1);
+        renderPending();
+        uploadBtn.disabled = pendingFiles.length === 0;
+    }
 
-        log('开始处理文档...', 'info');
+    function renderPending() {
+        if (pendingFiles.length === 0) {
+            pendingList.style.display = 'none';
+            return;
+        }
+        pendingList.style.display = 'block';
+        pendingList.innerHTML = pendingFiles.map((f, i) => `
+            <div class="pending-item">
+                <span>📄</span>
+                <span class="name" title="${escHtml(f.name)}">${escHtml(f.name)}</span>
+                <span class="size">${formatSize(f.size)}</span>
+                <span class="remove" onclick="removePending(${i})">✕</span>
+            </div>
+        `).join('');
+    }
+
+    async function uploadToGithub() {
+        if (pendingFiles.length === 0) return;
+        if (!config.token || !config.repo) {
+            showToast('请先配置仓库信息');
+            return;
+        }
+
+        showLoading('正在上传...', `共 ${pendingFiles.length} 个文件`);
+        let success = 0, fail = 0;
+
+        for (let i = 0; i < pendingFiles.length; i++) {
+            const file = pendingFiles[i];
+            progressText.textContent = `${i + 1} / ${pendingFiles.length}`;
+            loadingSub.textContent = file.name.length > 40 ? file.name.slice(0, 37) + '...' : file.name;
+
+            try {
+                // Read file as base64
+                const arrayBuffer = await file.arrayBuffer();
+                const base64 = arrayBufferToBase64(arrayBuffer);
+
+                // Upload via GitHub Contents API
+                const path = `before/${file.name}`;
+                const resp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        message: `上传: ${file.name}`,
+                        content: base64,
+                        branch: config.branch,
+                    }),
+                    headers: { 'Content-Type': 'application/json' },
+                });
+
+                if (resp.ok) {
+                    success++;
+                } else {
+                    const err = await resp.json();
+                    console.error(`Upload failed for ${file.name}:`, err);
+                    // If file already exists, try updating it
+                    if (resp.status === 422 && err.message && err.message.includes('already exists')) {
+                        // Get existing file SHA
+                        const getResp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${config.branch}`);
+                        if (getResp.ok) {
+                            const existing = await getResp.json();
+                            const updateResp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}`, {
+                                method: 'PUT',
+                                body: JSON.stringify({
+                                    message: `更新: ${file.name}`,
+                                    content: base64,
+                                    sha: existing.sha,
+                                    branch: config.branch,
+                                }),
+                                headers: { 'Content-Type': 'application/json' },
+                            });
+                            if (updateResp.ok) {
+                                success++;
+                                continue;
+                            }
+                        }
+                    }
+                    fail++;
+                }
+            } catch(e) {
+                console.error(e);
+                fail++;
+            }
+        }
+
+        hideLoading();
+        if (fail === 0) {
+            showToast(`✅ 全部 ${success} 个文件上传成功`);
+        } else {
+            showToast(`⚠️ ${success} 成功, ${fail} 失败`);
+        }
+
+        pendingFiles = [];
+        renderPending();
+        uploadBtn.disabled = true;
+
+        // Refresh after list after a short delay
+        setTimeout(() => loadAfterFiles(), 2000);
+    }
+
+    // ==================== Download ====================
+    async function loadAfterFiles() {
+        if (!config.token || !config.repo) return;
 
         try {
-            // Read file
-            setProgress(10);
-            const arrayBuffer = await uploadedFile.arrayBuffer();
-            const zip = await JSZip.loadAsync(arrayBuffer);
-            log('✓ 文档读取成功', 'success');
-
-            // Find document.xml
-            const docXmlFile = zip.file('word/document.xml');
-            if (!docXmlFile) {
-                throw new Error('找不到 word/document.xml，文件可能不是有效的 .docx 文档');
-            }
-
-            setProgress(20);
-            const xmlString = await docXmlFile.async('string');
-            const parser = new DOMParser();
-            const xmlDoc = parser.parseFromString(xmlString, 'application/xml');
-
-            // Check for parse errors
-            const parseError = xmlDoc.querySelector('parsererror');
-            if (parseError) {
-                throw new Error('XML 解析错误: ' + parseError.textContent.substring(0, 200));
-            }
-            log('✓ XML 解析成功', 'success');
-
-            let stats = { ins: 0, del: 0, propChanges: 0, headings: 0, bodyParas: 0, comments: 0 };
-
-            // Step 1: Accept tracked changes
-            if (settings.acceptChanges) {
-                setProgress(30);
-                log('正在处理修订标记...', 'info');
-                const changeStats = acceptAllTrackedChanges(xmlDoc);
-                stats.ins = changeStats.ins;
-                stats.del = changeStats.del;
-                stats.propChanges = changeStats.propChanges;
-                log(`✓ 已处理修订: ${changeStats.ins} 处插入, ${changeStats.del} 处删除, ${changeStats.propChanges} 处属性变更`, 'success');
-            }
-
-            // Step 2: Remove comments if requested
-            if (settings.removeComments) {
-                setProgress(40);
-                log('正在删除批注...', 'info');
-                stats.comments = removeComments(xmlDoc, zip);
-                log(`✓ 已删除 ${stats.comments} 条批注`, 'success');
-            }
-
-            // Step 3: Apply formatting
-            setProgress(50);
-            if (settings.formatHeadings || settings.formatBody) {
-                log('正在应用格式...', 'info');
-                const formatStats = applyFormatting(xmlDoc, settings);
-                stats.headings = formatStats.headings;
-                stats.bodyParas = formatStats.bodyParas;
-                log(`✓ 格式应用完成: ${formatStats.headings} 个标题, ${formatStats.bodyParas} 个正文段落`, 'success');
-            }
-
-            // Step 4: Serialize back
-            setProgress(70);
-            const serializer = new XMLSerializer();
-            let newXml = serializer.serializeToString(xmlDoc);
-
-            // Add XML declaration if missing
-            if (!newXml.startsWith('<?xml')) {
-                newXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + newXml;
-            }
-
-            zip.file('word/document.xml', newXml);
-            log('✓ 文档 XML 已更新', 'success');
-
-            // Step 5: Handle comments.xml removal
-            if (settings.removeComments) {
-                const commentsFile = zip.file('word/comments.xml');
-                if (commentsFile) {
-                    zip.remove('word/comments.xml');
-                    log('✓ 已清除 comments.xml', 'success');
+            const resp = await ghApi('/contents/after?ref=' + config.branch);
+            if (!resp.ok) {
+                if (resp.status === 404) {
+                    dlSection.classList.add('show');
+                    dlFileList.innerHTML = '<p style="color:var(--text-light);font-size:13px;text-align:center;padding:20px;">after/ 文件夹为空或不存在</p>';
+                    dlCount.textContent = '0 个文件';
+                    downloadSelBtn.disabled = true;
+                    return;
                 }
-                const commentsExtFile = zip.file('word/commentsExtended.xml');
-                if (commentsExtFile) {
-                    zip.remove('word/commentsExtended.xml');
-                }
+                throw new Error(`HTTP ${resp.status}`);
             }
 
-            // Step 6: Remove revision settings from settings.xml
-            if (settings.acceptChanges) {
-                const settingsFile = zip.file('word/settings.xml');
-                if (settingsFile) {
-                    const settingsXml = await settingsFile.async('string');
-                    const settingsDoc = parser.parseFromString(settingsXml, 'application/xml');
-                    removeRevisionTracking(settingsDoc);
-                    let newSettingsXml = serializer.serializeToString(settingsDoc);
-                    if (!newSettingsXml.startsWith('<?xml')) {
-                        newSettingsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + newSettingsXml;
-                    }
-                    zip.file('word/settings.xml', newSettingsXml);
-                }
-            }
+            const items = await resp.json();
+            afterFiles = items
+                .filter(item => item.type === 'file' && item.name.endsWith('.docx'))
+                .sort((a, b) => b.name.localeCompare(a.name));
 
-            // Step 7: Generate output
-            setProgress(90);
-            log('正在生成输出文件...', 'info');
-            processedBlob = await zip.generateAsync({
-                type: 'blob',
-                mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                compression: 'DEFLATE',
-                compressionOptions: { level: 6 }
-            });
+            dlSection.classList.add('show');
+            dlCount.textContent = `${afterFiles.length} 个文件`;
 
-            processedFileName = uploadedFile.name.replace(/\.docx$/i, '_formatted.docx');
-            setProgress(100);
-            log('✓ 处理完成！', 'success');
-
-            // Show summary
-            showSummary(stats);
-            downloadSection.classList.add('show');
-
-        } catch (error) {
-            log('✗ 错误: ' + error.message, 'error');
-            console.error(error);
-        } finally {
-            processBtn.disabled = false;
-            setTimeout(() => {
-                progressBar.classList.remove('show');
-            }, 1000);
-        }
-    }
-
-    // ===================== Accept Tracked Changes =====================
-    function acceptAllTrackedChanges(doc) {
-        let stats = { ins: 0, del: 0, propChanges: 0 };
-
-        // 1. Accept insertions - unwrap (keep content)
-        let insElements = doc.getElementsByTagNameNS(W_NS, 'ins');
-        while (insElements.length > 0) {
-            const ins = insElements[0];
-            const parent = ins.parentNode;
-            if (!parent) break;
-
-            if (parent.namespaceURI === W_NS && parent.localName === 'rPr') {
-                // Property insertion marker - just remove
-                parent.removeChild(ins);
+            if (afterFiles.length === 0) {
+                dlFileList.innerHTML = '<p style="color:var(--text-light);font-size:13px;text-align:center;padding:20px;">暂无已处理的文件</p>';
+                downloadSelBtn.disabled = true;
             } else {
-                // Block-level insertion - unwrap
-                while (ins.firstChild) {
-                    parent.insertBefore(ins.firstChild, ins);
+                renderAfterFiles();
+            }
+        } catch(e) {
+            showToast('加载失败: ' + e.message);
+        }
+    }
+
+    function renderAfterFiles() {
+        dlFileList.innerHTML = afterFiles.map((f, i) => `
+            <div class="file-row" id="filerow-${i}" onclick="toggleRow(${i})">
+                <input type="checkbox" id="filecb-${i}" onclick="event.stopPropagation(); onCheckChange()">
+                <div class="info">
+                    <div class="fname">${escHtml(f.name)}</div>
+                    <div class="fmeta">${formatSize(f.size)}</div>
+                </div>
+                <a class="dl-btn" onclick="event.stopPropagation(); downloadSingle(${i})">⬇ 下载</a>
+            </div>
+        `).join('');
+    }
+
+    function toggleRow(idx) {
+        const cb = $(`filecb-${idx}`);
+        cb.checked = !cb.checked;
+        const row = $(`filerow-${idx}`);
+        row.classList.toggle('selected', cb.checked);
+        onCheckChange();
+    }
+
+    function toggleAll(checked) {
+        afterFiles.forEach((_, i) => {
+            $(`filecb-${i}`).checked = checked;
+            $(`filerow-${i}`).classList.toggle('selected', checked);
+        });
+        onCheckChange();
+    }
+
+    function onCheckChange() {
+        const anyChecked = afterFiles.some((_, i) => $(`filecb-${i}`).checked);
+        downloadSelBtn.disabled = !anyChecked;
+    }
+
+    async function downloadSingle(idx) {
+        const file = afterFiles[idx];
+        showLoading('正在下载...', file.name);
+        try {
+            const blob = await downloadFileBlob(file);
+            triggerDownload(blob, file.name);
+            hideLoading();
+        } catch(e) {
+            hideLoading();
+            showToast('下载失败: ' + e.message);
+        }
+    }
+
+    async function downloadSelected() {
+        const selected = afterFiles.filter((_, i) => $(`filecb-${i}`).checked);
+        if (selected.length === 0) return;
+
+        showLoading('正在下载...', `共 ${selected.length} 个文件`);
+
+        for (let i = 0; i < selected.length; i++) {
+            const file = selected[i];
+            progressText.textContent = `${i + 1} / ${selected.length}`;
+            loadingSub.textContent = file.name.length > 40 ? file.name.slice(0, 37) + '...' : file.name;
+
+            try {
+                const blob = await downloadFileBlob(file);
+                triggerDownload(blob, file.name);
+                // Small delay between downloads to avoid browser blocking
+                if (i < selected.length - 1) {
+                    await new Promise(r => setTimeout(r, 500));
                 }
-                parent.removeChild(ins);
-            }
-            stats.ins++;
-        }
-
-        // 2. Accept deletions - remove content
-        let delElements = doc.getElementsByTagNameNS(W_NS, 'del');
-        while (delElements.length > 0) {
-            const del = delElements[0];
-            if (del.parentNode) {
-                del.parentNode.removeChild(del);
-            }
-            stats.del++;
-        }
-
-        // 3. Handle moveFrom - remove
-        let moveFrom = doc.getElementsByTagNameNS(W_NS, 'moveFrom');
-        while (moveFrom.length > 0) {
-            const el = moveFrom[0];
-            if (el.parentNode) el.parentNode.removeChild(el);
-        }
-
-        // 4. Handle moveTo - unwrap
-        let moveTo = doc.getElementsByTagNameNS(W_NS, 'moveTo');
-        while (moveTo.length > 0) {
-            const el = moveTo[0];
-            const parent = el.parentNode;
-            while (el.firstChild) {
-                parent.insertBefore(el.firstChild, el);
-            }
-            parent.removeChild(el);
-        }
-
-        // 5. Remove property change elements
-        const changeTypes = ['rPrChange', 'pPrChange', 'sectPrChange', 'tblPrChange', 'tcPrChange', 'trPrChange', 'tblGridChange', 'tblPrExChange'];
-        for (const type of changeTypes) {
-            const elements = doc.getElementsByTagNameNS(W_NS, type);
-            while (elements.length > 0) {
-                const el = elements[0];
-                if (el.parentNode) el.parentNode.removeChild(el);
-                stats.propChanges++;
+            } catch(e) {
+                console.error('Download failed:', file.name, e);
             }
         }
 
-        return stats;
+        hideLoading();
+        showToast(`✅ 已下载 ${selected.length} 个文件`);
+
+        // Clear selections
+        toggleAll(false);
     }
 
-    // ===================== Remove Comments =====================
-    function removeComments(doc, zip) {
-        let count = 0;
-
-        // Remove comment range markers
-        const markers = ['commentRangeStart', 'commentRangeEnd'];
-        for (const marker of markers) {
-            const elements = doc.getElementsByTagNameNS(W_NS, marker);
-            while (elements.length > 0) {
-                const el = elements[0];
-                if (el.parentNode) el.parentNode.removeChild(el);
-                count++;
-            }
-        }
-
-        // Remove comment reference runs
-        const commentRefs = doc.getElementsByTagNameNS(W_NS, 'commentReference');
-        while (commentRefs.length > 0) {
-            const ref = commentRefs[0];
-            // The commentReference is inside a <w:r>, remove the whole run
-            const run = ref.parentNode;
-            if (run && run.namespaceURI === W_NS && run.localName === 'r') {
-                if (run.parentNode) run.parentNode.removeChild(run);
-            } else {
-                if (ref.parentNode) ref.parentNode.removeChild(ref);
-            }
-            count++;
-        }
-
-        return count;
+    async function downloadFileBlob(file) {
+        // Use download_url from GitHub API (raw.githubusercontent.com)
+        const resp = await fetch(file.download_url, {
+            headers: { 'Authorization': `token ${config.token}` }
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return await resp.blob();
     }
 
-    // ===================== Remove Revision Tracking Settings =====================
-    function removeRevisionTracking(settingsDoc) {
-        // Remove <w:revisionView> element (controls what revisions are shown)
-        const revViews = settingsDoc.getElementsByTagNameNS(W_NS, 'revisionView');
-        while (revViews.length > 0) {
-            if (revViews[0].parentNode) revViews[0].parentNode.removeChild(revViews[0]);
-        }
-
-        // Remove <w:trackRevisions> element
-        const trackRev = settingsDoc.getElementsByTagNameNS(W_NS, 'trackRevisions');
-        while (trackRev.length > 0) {
-            if (trackRev[0].parentNode) trackRev[0].parentNode.removeChild(trackRev[0]);
-        }
+    function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
 
-    // ===================== Apply Formatting =====================
-    function applyFormatting(doc, settings) {
-        let stats = { headings: 0, bodyParas: 0 };
-
-        const paragraphs = Array.from(doc.getElementsByTagNameNS(W_NS, 'p'));
-
-        for (const para of paragraphs) {
-            const heading = isHeading(para);
-
-            if (heading && settings.formatHeadings) {
-                formatHeading(para, doc, settings.heading);
-                stats.headings++;
-            } else if (!heading && settings.formatBody) {
-                const inTable = isInTable(para);
-                const hasText = hasContent(para);
-                formatBodyPara(para, doc, settings.body, !inTable && hasText);
-                if (hasText) stats.bodyParas++;
-            }
+    // ==================== Utilities ====================
+    function arrayBufferToBase64(buffer) {
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        const chunkSize = 8192;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+            const chunk = bytes.subarray(i, i + chunkSize);
+            binary += String.fromCharCode.apply(null, chunk);
         }
-
-        return stats;
+        return btoa(binary);
     }
 
-    function isHeading(para) {
-        const pPr = getFirstChildNS(para, W_NS, 'pPr');
-        if (!pPr) return false;
-
-        // Check for outline level
-        const outlineLvl = getFirstChildNS(pPr, W_NS, 'outlineLvl');
-        if (outlineLvl) return true;
-
-        // Check paragraph style
-        const pStyle = getFirstChildNS(pPr, W_NS, 'pStyle');
-        if (pStyle) {
-            const val = getWAttr(pStyle, 'val');
-            if (val) {
-                const lower = val.toLowerCase();
-                if (lower.includes('heading') || val.includes('标题') || lower === 'title') return true;
-                if (/^[1-9]$/.test(val)) return true;
-                // Some Chinese templates
-                if (lower.includes('toc heading')) return false; // TOC is not heading
-                if (lower === 'subtitle') return false;
-            }
-        }
-
-        return false;
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(1) + ' MB';
     }
 
-    function isInTable(elem) {
-        let node = elem.parentNode;
-        while (node) {
-            if (node.namespaceURI === W_NS && (node.localName === 'tc' || node.localName === 'tbl')) return true;
-            node = node.parentNode;
-        }
-        return false;
+    function escHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function hasContent(para) {
-        const runs = para.getElementsByTagNameNS(W_NS, 'r');
-        for (const run of Array.from(runs)) {
-            const texts = run.getElementsByTagNameNS(W_NS, 't');
-            for (const t of Array.from(texts)) {
-                if (t.textContent && t.textContent.trim().length > 0) return true;
-            }
-        }
-        return false;
+    function showLoading(msg, sub) {
+        loadingMsg.textContent = msg;
+        loadingSub.textContent = sub || '';
+        progressText.textContent = '';
+        loadingOverlay.classList.add('show');
     }
 
-    // ===================== Format Heading =====================
-    function formatHeading(para, doc, hSettings) {
-        // Get or create pPr
-        let pPr = getFirstChildNS(para, W_NS, 'pPr');
-        if (!pPr) {
-            pPr = createWElement(doc, 'pPr');
-            para.insertBefore(pPr, para.firstChild);
-        }
-
-        // Set center alignment
-        if (hSettings.centered) {
-            let jc = getFirstChildNS(pPr, W_NS, 'jc');
-            if (!jc) {
-                jc = createWElement(doc, 'jc');
-                pPr.appendChild(jc);
-            }
-            setWAttr(doc, jc, 'val', 'center');
-        }
-
-        // Format all runs in the heading
-        const runs = Array.from(para.getElementsByTagNameNS(W_NS, 'r'));
-        for (const run of runs) {
-            // Skip if this run is a comment reference
-            const commentRef = run.getElementsByTagNameNS(W_NS, 'commentReference');
-            if (commentRef.length > 0) continue;
-
-            formatRun(doc, run, {
-                asciiFont: hSettings.fontFamily,
-                eastAsiaFont: hSettings.fontFamily,
-                hAnsiFont: hSettings.fontFamily,
-                csFont: hSettings.fontFamily,
-                size: hSettings.size,
-                bold: hSettings.bold,
-            });
-        }
+    function hideLoading() {
+        loadingOverlay.classList.remove('show');
     }
 
-    // ===================== Format Body Paragraph =====================
-    function formatBodyPara(para, doc, bSettings, applyIndent) {
-        // Get or create pPr
-        let pPr = getFirstChildNS(para, W_NS, 'pPr');
-        if (!pPr) {
-            pPr = createWElement(doc, 'pPr');
-            para.insertBefore(pPr, para.firstChild);
-        }
-
-        // Set first line indent
-        if (applyIndent) {
-            let ind = getFirstChildNS(pPr, W_NS, 'ind');
-            if (!ind) {
-                ind = createWElement(doc, 'ind');
-                pPr.appendChild(ind);
-            }
-            // Remove absolute firstLine setting
-            removeWAttr(ind, 'firstLine');
-            removeWAttr(ind, 'firstLineChars');
-            // Set character-based indent
-            setWAttr(doc, ind, 'firstLineChars', String(bSettings.firstLineIndent));
-        }
-
-        // Format all runs
-        const runs = Array.from(para.getElementsByTagNameNS(W_NS, 'r'));
-        for (const run of runs) {
-            // Skip comment references
-            const commentRef = run.getElementsByTagNameNS(W_NS, 'commentReference');
-            if (commentRef.length > 0) continue;
-
-            formatRun(doc, run, {
-                asciiFont: bSettings.fontFamilyAscii,
-                eastAsiaFont: bSettings.fontFamilyCJK,
-                hAnsiFont: bSettings.fontFamilyAscii,
-                csFont: bSettings.fontFamilyAscii,
-                size: bSettings.size,
-                bold: false,
-            });
-        }
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.remove('show'), 3000);
     }
 
-    // ===================== Format Run =====================
-    function formatRun(doc, run, opts) {
-        // Get or create rPr
-        let rPr = getFirstChildNS(run, W_NS, 'rPr');
-        if (!rPr) {
-            rPr = createWElement(doc, 'rPr');
-            run.insertBefore(rPr, run.firstChild);
-        }
+    // Make functions global for inline onclick
+    window.removePending = removePending;
+    window.toggleRow = toggleRow;
+    window.onCheckChange = onCheckChange;
+    window.downloadSingle = downloadSingle;
 
-        // Set fonts
-        let rFonts = getFirstChildNS(rPr, W_NS, 'rFonts');
-        if (!rFonts) {
-            rFonts = createWElement(doc, 'rFonts');
-            rPr.insertBefore(rFonts, rPr.firstChild);
-        }
-        setWAttr(doc, rFonts, 'ascii', opts.asciiFont);
-        setWAttr(doc, rFonts, 'eastAsia', opts.eastAsiaFont);
-        setWAttr(doc, rFonts, 'hAnsi', opts.hAnsiFont);
-        setWAttr(doc, rFonts, 'cs', opts.csFont);
-
-        // Set font size
-        let sz = getFirstChildNS(rPr, W_NS, 'sz');
-        if (!sz) {
-            sz = createWElement(doc, 'sz');
-            rPr.appendChild(sz);
-        }
-        setWAttr(doc, sz, 'val', String(opts.size));
-
-        let szCs = getFirstChildNS(rPr, W_NS, 'szCs');
-        if (!szCs) {
-            szCs = createWElement(doc, 'szCs');
-            rPr.appendChild(szCs);
-        }
-        setWAttr(doc, szCs, 'val', String(opts.size));
-
-        // Set bold
-        if (opts.bold) {
-            let b = getFirstChildNS(rPr, W_NS, 'b');
-            if (!b) {
-                b = createWElement(doc, 'b');
-                rPr.appendChild(b);
-            }
-            // Make sure it's not set to false
-            removeWAttr(b, 'val');
-
-            let bCs = getFirstChildNS(rPr, W_NS, 'bCs');
-            if (!bCs) {
-                bCs = createWElement(doc, 'bCs');
-                rPr.appendChild(bCs);
-            }
-            removeWAttr(bCs, 'val');
-        }
-    }
-
-    // ===================== Show Summary =====================
-    function showSummary(stats) {
-        summaryDiv.innerHTML = `
-            <div class="summary-item">
-                <div class="value">${stats.headings}</div>
-                <div class="label">标题段落</div>
-            </div>
-            <div class="summary-item">
-                <div class="value">${stats.bodyParas}</div>
-                <div class="label">正文段落</div>
-            </div>
-            <div class="summary-item">
-                <div class="value">${stats.ins}</div>
-                <div class="label">接受的插入</div>
-            </div>
-            <div class="summary-item">
-                <div class="value">${stats.del}</div>
-                <div class="label">接受的删除</div>
-            </div>
-            <div class="summary-item">
-                <div class="value">${stats.propChanges}</div>
-                <div class="label">属性变更</div>
-            </div>
-            ${stats.comments > 0 ? `
-            <div class="summary-item">
-                <div class="value">${stats.comments}</div>
-                <div class="label">删除的批注</div>
-            </div>` : ''}
-        `;
+    // Auto-load after files on page load if configured
+    if (config.token && config.repo) {
+        loadAfterFiles();
     }
     </script>
 </body>
