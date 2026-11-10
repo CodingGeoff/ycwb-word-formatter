@@ -186,8 +186,8 @@
             <div class="config-body" id="configBody">
                 <div class="form-group">
                     <label>GitHub Token</label>
-                    <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-                    <div class="hint">需要 repo 权限的 Personal Access Token</div>
+                    <input type="text" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+                    <div class="hint">需要 repo 权限的 Personal Access Token（保存在浏览器本地）</div>
                 </div>
                 <div class="form-group">
                     <label>仓库（owner/repo）</label>
@@ -201,6 +201,10 @@
                     <button class="btn btn-primary btn-sm" id="saveConfigBtn" style="flex:1;">💾 保存配置</button>
                     <button class="btn btn-outline btn-sm" id="testConfigBtn" style="flex:1;">🔍 测试连接</button>
                 </div>
+                <p style="font-size:11px; color:var(--text-light); margin-top:10px; line-height:1.5;">
+                    💡 提示：此页面需在 GitHub Pages 上才能正常调用 GitHub API。<br>
+                    在本地预览沙盒中测试会显示"网络错误"，属正常现象。
+                </p>
             </div>
         </div>
 
@@ -367,19 +371,42 @@
         }
         showLoading('测试连接中...', `检查 ${config.repo}`);
         try {
+            // First test basic auth
+            const userResp = await ghApi('/user');
+            if (!userResp.ok) {
+                const err = await userResp.json();
+                hideLoading();
+                if (userResp.status === 401) {
+                    showToast('❌ Token 无效或已过期，请检查');
+                } else {
+                    showToast('❌ ' + (err.message || '认证失败'));
+                }
+                return;
+            }
+
+            // Then test repo access
             const resp = await ghApi('/contents/before?ref=' + config.branch);
             if (resp.ok) {
                 hideLoading();
-                showToast('✅ 连接成功！仓库可访问');
+                const userData = await userResp.json();
+                showToast(`✅ 连接成功！你好 ${userData.login}`);
                 loadAfterFiles();
             } else {
                 const err = await resp.json();
                 hideLoading();
-                showToast('❌ ' + (err.message || '连接失败'));
+                if (resp.status === 404) {
+                    showToast('❌ 仓库或分支不存在，请检查名称');
+                } else {
+                    showToast('❌ ' + (err.message || '连接失败'));
+                }
             }
         } catch(e) {
             hideLoading();
-            showToast('❌ 网络错误: ' + e.message);
+            if (e.message.includes('Failed to fetch') || e.message.includes('NetworkError')) {
+                showToast('❌ 网络不通 — 请确认已部署到 GitHub Pages，预览沙盒不支持外部请求');
+            } else {
+                showToast('❌ 错误: ' + e.message);
+            }
         }
     }
 
@@ -428,6 +455,7 @@
 
         showLoading('正在上传...', `共 ${pendingFiles.length} 个文件`);
         let success = 0, fail = 0;
+        const errors = [];
 
         for (let i = 0; i < pendingFiles.length; i++) {
             const file = pendingFiles[i];
@@ -438,6 +466,13 @@
                 // Read file as base64
                 const arrayBuffer = await file.arrayBuffer();
                 const base64 = arrayBufferToBase64(arrayBuffer);
+
+                // Check file size (GitHub API limit is 1MB after base64 encoding)
+                if (base64.length > 1048576) {
+                    fail++;
+                    errors.push(`${file.name}: 文件过大 (${(base64.length/1024/1024).toFixed(1)}MB)`);
+                    continue;
+                }
 
                 // Upload via GitHub Contents API
                 const path = `before/${file.name}`;
@@ -455,10 +490,8 @@
                     success++;
                 } else {
                     const err = await resp.json();
-                    console.error(`Upload failed for ${file.name}:`, err);
                     // If file already exists, try updating it
-                    if (resp.status === 422 && err.message && err.message.includes('already exists')) {
-                        // Get existing file SHA
+                    if (resp.status === 422 || (resp.status === 409)) {
                         const getResp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${config.branch}`);
                         if (getResp.ok) {
                             const existing = await getResp.json();
@@ -477,12 +510,24 @@
                                 continue;
                             }
                         }
+                        fail++;
+                        errors.push(`${file.name}: ${err.message || '上传失败'}`);
+                    } else if (resp.status === 401) {
+                        hideLoading();
+                        showToast('❌ Token 无效，请重新配置');
+                        return;
+                    } else {
+                        fail++;
+                        errors.push(`${file.name}: ${err.message || '未知错误'}`);
                     }
-                    fail++;
                 }
             } catch(e) {
-                console.error(e);
                 fail++;
+                if (e.message.includes('Failed to fetch')) {
+                    errors.push(`${file.name}: 网络不通（需部署到 GitHub Pages）`);
+                } else {
+                    errors.push(`${file.name}: ${e.message}`);
+                }
             }
         }
 
@@ -491,6 +536,7 @@
             showToast(`✅ 全部 ${success} 个文件上传成功`);
         } else {
             showToast(`⚠️ ${success} 成功, ${fail} 失败`);
+            console.warn('Upload errors:', errors);
         }
 
         pendingFiles = [];
@@ -515,6 +561,10 @@
                     downloadSelBtn.disabled = true;
                     return;
                 }
+                if (resp.status === 401) {
+                    showToast('Token 无效，请重新配置');
+                    return;
+                }
                 throw new Error(`HTTP ${resp.status}`);
             }
 
@@ -533,7 +583,11 @@
                 renderAfterFiles();
             }
         } catch(e) {
-            showToast('加载失败: ' + e.message);
+            if (e.message.includes('Failed to fetch') || e.message.includes('NetworkError')) {
+                console.log('Preview sandbox - external requests not available');
+            } else {
+                showToast('加载失败: ' + e.message);
+            }
         }
     }
 
