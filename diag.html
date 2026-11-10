@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>诊断测试</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1a1a2e; color: #eee; font-size: 13px; line-height: 1.8; }
+        .pass { color: #10b981; }
+        .fail { color: #ef4444; }
+        .info { color: #60a5fa; }
+        .warn { color: #f59e0b; }
+        pre { background: #0f0f23; padding: 10px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+        h2 { color: #60a5fa; margin-top: 24px; }
+        button { padding: 10px 20px; font-size: 14px; cursor: pointer; margin: 4px; border-radius: 6px; border: none; background: #4f46e5; color: white; }
+        button:hover { background: #4338ca; }
+    </style>
+</head>
+<body>
+    <h1>🔧 GitHub API 诊断工具</h1>
+    <p>用于排查 GitHub Pages 环境下的 API 调用问题</p>
+
+    <div style="margin:16px 0;">
+        <label>Token: <input type="text" id="token" value="" style="width:320px;padding:6px;font-size:13px;background:#0f0f23;color:#eee;border:1px solid #333;border-radius:4px;" placeholder="ghp_xxx"></label>
+        <br><br>
+        <label>Repo: <input type="text" id="repo" value="CodingGeoff/ycwb-word-formatter" style="width:320px;padding:6px;font-size:13px;background:#0f0f23;color:#eee;border:1px solid #333;border-radius:4px;"></label>
+    </div>
+
+    <button onclick="runAllTests()">🚀 运行全部测试</button>
+    <button onclick="document.getElementById('log').innerHTML=''">🗑 清空日志</button>
+
+    <div id="log" style="margin-top:16px;"></div>
+
+    <script>
+    const log = document.getElementById('log');
+
+    function addLog(msg, cls = '') {
+        const div = document.createElement('div');
+        div.className = cls;
+        div.textContent = msg;
+        log.appendChild(div);
+    }
+
+    function addPre(content) {
+        const pre = document.createElement('pre');
+        pre.textContent = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+        log.appendChild(pre);
+    }
+
+    async function runAllTests() {
+        log.innerHTML = '';
+        const token = document.getElementById('token').value.trim();
+        const repo = document.getElementById('repo').value.trim();
+
+        addLog(`📍 当前页面 origin: ${location.origin}`, 'info');
+        addLog(`📍 当前 URL: ${location.href}`, 'info');
+        addLog('');
+
+        // Test 1: Basic fetch to GitHub API (no auth)
+        addLog('--- 测试 1: 基础 fetch (无认证) ---', 'warn');
+        try {
+            const r = await fetch('https://api.github.com/');
+            addLog(`✅ GET api.github.com → HTTP ${r.status}`, 'pass');
+            const data = await r.json();
+            addLog(`   current_user_url: ${data.current_user_url}`, 'info');
+        } catch(e) {
+            addLog(`❌ fetch 失败: ${e.name}: ${e.message}`, 'fail');
+        }
+        addLog('');
+
+        // Test 2: Authenticated /user
+        addLog('--- 测试 2: 认证 /user ---', 'warn');
+        if (!token) {
+            addLog('⚠️ 跳过（没有填 Token）', 'warn');
+        } else {
+            try {
+                const r = await fetch('https://api.github.com/user', {
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                    }
+                });
+                addLog(`✅ /user → HTTP ${r.status}`, 'pass');
+                const data = await r.json();
+                if (data.login) addLog(`   登录用户: ${data.login}`, 'pass');
+                if (data.message) addLog(`   消息: ${data.message}`, 'fail');
+            } catch(e) {
+                addLog(`❌ fetch 失败: ${e.name}: ${e.message}`, 'fail');
+            }
+        }
+        addLog('');
+
+        // Test 3: GET /contents/before
+        addLog('--- 测试 3: GET /contents/before ---', 'warn');
+        if (!token || !repo) {
+            addLog('⚠️ 跳过', 'warn');
+        } else {
+            try {
+                const url = `https://api.github.com/repos/${repo}/contents/before`;
+                addLog(`URL: ${url}`, 'info');
+                const r = await fetch(url, {
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                    }
+                });
+                addLog(`✅ /contents/before → HTTP ${r.status}`, 'pass');
+                const data = await r.json();
+                if (Array.isArray(data)) {
+                    addLog(`   文件数量: ${data.length}`, 'pass');
+                    data.slice(0, 3).forEach(f => addLog(`   - ${f.name} (${(f.size/1024).toFixed(1)}KB)`, 'info'));
+                } else if (data.message) {
+                    addLog(`   消息: ${data.message}`, 'fail');
+                }
+            } catch(e) {
+                addLog(`❌ fetch 失败: ${e.name}: ${e.message}`, 'fail');
+            }
+        }
+        addLog('');
+
+        // Test 4: PUT upload (small test file)
+        addLog('--- 测试 4: PUT 上传小文件 ---', 'warn');
+        if (!token || !repo) {
+            addLog('⚠️ 跳过', 'warn');
+        } else {
+            try {
+                // First try to get existing file
+                const path = 'before/_connectivity_test.txt';
+                const getUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+
+                let existingSha = null;
+                try {
+                    const getR = await fetch(getUrl, {
+                        headers: {
+                            'Authorization': `token ${token}`,
+                            'Accept': 'application/vnd.github.v3+json',
+                        }
+                    });
+                    if (getR.ok) {
+                        const existing = await getR.json();
+                        existingSha = existing.sha;
+                    }
+                } catch(e) {}
+
+                const content = btoa('connectivity test ' + new Date().toISOString());
+                const body = {
+                    message: 'Connectivity test (auto-deleted)',
+                    content: content,
+                };
+                if (existingSha) body.sha = existingSha;
+
+                const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(body),
+                });
+
+                const data = await r.json();
+                if (r.ok) {
+                    addLog(`✅ PUT 上传成功 → HTTP ${r.status}`, 'pass');
+                    addLog(`   文件: ${data.content?.path || path}`, 'info');
+
+                    // Try to delete the test file
+                    try {
+                        const delR = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+                            method: 'DELETE',
+                            headers: {
+                                'Authorization': `token ${token}`,
+                                'Accept': 'application/vnd.github.v3+json',
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                message: 'Delete connectivity test',
+                                sha: data.content.sha,
+                            }),
+                        });
+                        if (delR.ok) {
+                            addLog(`✅ 测试文件已清理`, 'pass');
+                        }
+                    } catch(e) {
+                        addLog(`⚠️ 测试文件未能自动清理: ${e.message}`, 'warn');
+                    }
+                } else {
+                    addLog(`❌ PUT 上传失败 → HTTP ${r.status}`, 'fail');
+                    addLog(`   ${data.message || JSON.stringify(data)}`, 'fail');
+                }
+            } catch(e) {
+                addLog(`❌ fetch 失败: ${e.name}: ${e.message}`, 'fail');
+            }
+        }
+        addLog('');
+
+        // Test 5: GET /contents/after
+        addLog('--- 测试 5: GET /contents/after ---', 'warn');
+        if (!token || !repo) {
+            addLog('⚠️ 跳过', 'warn');
+        } else {
+            try {
+                const url = `https://api.github.com/repos/${repo}/contents/after`;
+                const r = await fetch(url, {
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                    }
+                });
+                addLog(`✅ /contents/after → HTTP ${r.status}`, 'pass');
+                const data = await r.json();
+                if (Array.isArray(data)) {
+                    const docx = data.filter(f => f.name.endsWith('.docx'));
+                    addLog(`   总文件: ${data.length}, docx: ${docx.length}`, 'pass');
+                } else if (data.message) {
+                    addLog(`   消息: ${data.message}`, 'warn');
+                }
+            } catch(e) {
+                addLog(`❌ fetch 失败: ${e.name}: ${e.message}`, 'fail');
+            }
+        }
+
+        addLog('');
+        addLog('--- 测试完成 ---', 'warn');
+        addLog(`User-Agent: ${navigator.userAgent}`, 'info');
+    }
+
+    // Auto-fill token from URL param (for easy testing)
+    const urlParams = new URLSearchParams(location.search);
+    if (urlParams.get('token')) {
+        document.getElementById('token').value = urlParams.get('token');
+    }
+    </script>
+</body>
+</html>

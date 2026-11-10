@@ -352,8 +352,22 @@
     refreshBtn.addEventListener('click', loadAfterFiles);
 
     // ==================== GitHub API ====================
-    function ghApi(path, options = {}) {
+    // For repo-scoped endpoints: /contents/..., /git/...
+    function ghRepoApi(path, options = {}) {
         const url = `https://api.github.com/repos/${config.repo}${path}`;
+        return fetch(url, {
+            ...options,
+            headers: {
+                'Authorization': `token ${config.token}`,
+                'Accept': 'application/vnd.github.v3+json',
+                ...(options.headers || {}),
+            }
+        });
+    }
+
+    // For root-level endpoints: /user, /rate_limit, etc.
+    function ghApi(path, options = {}) {
+        const url = `https://api.github.com${path}`;
         return fetch(url, {
             ...options,
             headers: {
@@ -385,7 +399,7 @@
             }
 
             // Then test repo access
-            const resp = await ghApi('/contents/before?ref=' + config.branch);
+            const resp = await ghRepoApi('/contents/before?ref=' + config.branch);
             if (resp.ok) {
                 hideLoading();
                 const userData = await userResp.json();
@@ -476,7 +490,7 @@
 
                 // Upload via GitHub Contents API
                 const path = `before/${file.name}`;
-                const resp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}`, {
+                const resp = await ghRepoApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}`, {
                     method: 'PUT',
                     body: JSON.stringify({
                         message: `上传: ${file.name}`,
@@ -492,10 +506,10 @@
                     const err = await resp.json();
                     // If file already exists, try updating it
                     if (resp.status === 422 || (resp.status === 409)) {
-                        const getResp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${config.branch}`);
+                        const getResp = await ghRepoApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${config.branch}`);
                         if (getResp.ok) {
                             const existing = await getResp.json();
-                            const updateResp = await ghApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}`, {
+                            const updateResp = await ghRepoApi(`/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}`, {
                                 method: 'PUT',
                                 body: JSON.stringify({
                                     message: `更新: ${file.name}`,
@@ -552,7 +566,7 @@
         if (!config.token || !config.repo) return;
 
         try {
-            const resp = await ghApi('/contents/after?ref=' + config.branch);
+            const resp = await ghRepoApi('/contents/after?ref=' + config.branch);
             if (!resp.ok) {
                 if (resp.status === 404) {
                     dlSection.classList.add('show');
