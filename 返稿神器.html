@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>返稿神器 · 本地版</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --line:#e5e7eb; --line2:#eef0f3;
+    --ink:#16181d; --ink2:#5b6472; --ink3:#98a1ae;
+    --brand:#2563eb; --brand-bg:#eff4ff;
+    --ok:#059669; --ok-bg:#ecfdf5;
+    --warn:#b45309; --warn-bg:#fffbeb;
+    --bad:#dc2626; --bad-bg:#fef2f2;
+    --radius:14px;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.6;
+    padding:16px 14px 60px; max-width:760px; margin:0 auto;
+    font-size:15px;
+  }
+  h1{font-size:20px;letter-spacing:-.01em}
+  .sub{color:var(--ink2);font-size:13px;margin-top:2px}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-top:14px;
+  }
+  .card > h2{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .card > h2 .n{
+    display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;
+    border-radius:6px;background:var(--brand-bg);color:var(--brand);font-size:11px;font-weight:700;
+  }
+
+  /* 拖放 */
+  #drop{
+    border:2px dashed #cfd6e0;border-radius:var(--radius);padding:28px 16px;text-align:center;
+    cursor:pointer;transition:.15s;background:#fbfcfe;
+  }
+  #drop:hover,#drop.over{border-color:var(--brand);background:var(--brand-bg)}
+  #drop .ic{font-size:30px;line-height:1}
+  #drop .t1{font-size:15px;font-weight:600;margin-top:8px}
+  #drop .t2{font-size:12.5px;color:var(--ink2);margin-top:3px}
+
+  /* 设置 */
+  details.cfg summary{
+    list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+  }
+  details.cfg summary::-webkit-details-marker{display:none}
+  details.cfg summary .chev{color:var(--ink3);font-size:12px;transition:.2s}
+  details.cfg[open] summary .chev{transform:rotate(90deg)}
+  .grid{display:grid;gap:10px;margin-top:14px}
+  @media(min-width:560px){.grid.two{grid-template-columns:1fr 1fr}}
+  .fld label{display:block;font-size:12.5px;color:var(--ink2);font-weight:500;margin-bottom:4px}
+  .fld input[type=text],.fld select{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+    font-size:14px;outline:none;background:#fff;color:var(--ink);
+    font-family:inherit;
+  }
+  .fld input[type=text]:focus,.fld select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+  .fld .hint{font-size:11.5px;color:var(--ink3);margin-top:3px}
+  .chk{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink);margin-top:10px;cursor:pointer}
+  .chk input{margin-top:3px;width:16px;height:16px;accent-color:var(--brand);flex:none}
+
+  /* 结果 */
+  .row{
+    border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:10px;background:#fff;
+  }
+  .row.bad{border-color:#fecaca;background:var(--bad-bg)}
+  .row .fn{font-family:var(--mono);font-size:12.5px;word-break:break-all;line-height:1.5}
+  .row .fn.old{color:var(--ink3);text-decoration:line-through}
+  .row .fn.new{color:var(--ink);font-weight:600;margin-top:5px}
+  .row .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tag{
+    font-size:11.5px;padding:2px 8px;border-radius:20px;background:#f3f4f6;color:var(--ink2);
+    white-space:nowrap;
+  }
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}
+  .tag.warn{background:var(--warn-bg);color:var(--warn)}
+  .tag.bad{background:var(--bad-bg);color:var(--bad)}
+  .row .acts{display:flex;gap:8px;margin-top:10px}
+  button{
+    font-family:inherit;font-size:13.5px;font-weight:600;border-radius:9px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);padding:8px 14px;cursor:pointer;transition:.15s;
+  }
+  button:hover{background:#f8fafc}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  button.primary:hover{background:#1d4ed8}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .empty{color:var(--ink3);font-size:13px;text-align:center;padding:18px 0}
+
+  .note{font-size:12.5px;color:var(--ink2);line-height:1.75}
+  .note b{color:var(--ink)}
+  .note code{font-family:var(--mono);font-size:11.5px;background:#f3f4f6;padding:1px 5px;border-radius:5px}
+  .note ul{margin:6px 0 0 18px}
+  .note li{margin:3px 0}
+
+  #toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);
+    background:#16181d;color:#fff;font-size:13.5px;padding:10px 18px;border-radius:10px;
+    opacity:0;pointer-events:none;transition:.25s;max-width:88vw;text-align:center;z-index:99;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<h1>返稿神器 <span style="font-size:12px;color:var(--ink3);font-weight:400">本地版</span></h1>
+<div class="sub">上传 docx → 接受全部修订（批注保留）→ 内容一字不改 → 按规范改名 → 下载</div>
+
+<div class="card">
+  <h2><span class="n">1</span>选文件</h2>
+  <div id="drop" style="margin-top:12px">
+    <div class="ic">📄</div>
+    <div class="t1">点这里选 docx，或把文件拖进来</div>
+    <div class="t2">支持批量 · 纯本地处理，文件不会离开这台设备</div>
+    <input type="file" id="file" accept=".docx" multiple hidden>
+  </div>
+</div>
+
+<div class="card">
+  <details class="cfg" id="cfgBox">
+    <summary>
+      <h2 style="margin:0"><span class="n">2</span>规则设置 <span style="font-weight:400;color:var(--ink3);font-size:12.5px">（默认值已按羊城晚报规范填好）</span></h2>
+      <span class="chev">▶</span>
+    </summary>
+    <div class="grid two">
+      <div class="fld">
+        <label>报纸名</label>
+        <input type="text" id="optMast" value="羊城晚报">
+        <div class="hint">文件名里这一段后面加「返稿」</div>
+      </div>
+      <div class="fld">
+        <label>返稿标记</label>
+        <input type="text" id="optMark" value="返稿">
+      </div>
+      <div class="fld">
+        <label>标记放哪儿</label>
+        <select id="optPos">
+          <option value="mast">紧跟报纸名 → 羊城晚报返稿-标题…（默认）</option>
+          <option value="date">日期后面 → 20261108-返稿-羊城晚报-标题…</option>
+          <option value="before">标题前面 → 20261108-羊城晚报-返稿-标题…</option>
+          <option value="end">文件名末尾 → …-标题-徐芷晴译-盛嘉审-返稿</option>
+        </select>
+      </div>
+      <div class="fld">
+        <label>日期缺年份时用哪一年</label>
+        <select id="optYear">
+          <option value="doc">文档属性里的年份（推荐）</option>
+          <option value="now">今天这一年的年份</option>
+          <option value="2026">固定 2026</option>
+        </select>
+        <div class="hint">1114 → 20261114；261114 → 20261114</div>
+      </div>
+    </div>
+    <label class="chk"><input type="checkbox" id="optDropComments">
+      <span>连批注一起删掉（默认<b>保留</b>批注，只接受修订）</span></label>
+    <label class="chk"><input type="checkbox" id="optKeepTrack" >
+      <span>保留「修订模式」开关（默认关掉，避免下一次打开还在记录修订）</span></label>
+  </details>
+</div>
+
+<div class="card">
+  <h2><span class="n">3</span>结果</h2>
+  <div id="list"><div class="empty">还没有文件</div></div>
+  <div class="bar" id="bar" hidden>
+    <button class="primary" id="dlAll">⬇ 全部打包下载</button>
+    <button id="clear">清空</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-bottom:8px">规则说明</h2>
+  <div class="note">
+    <ul>
+      <li><b>修订</b>：插入 → 保留成正文；删除 → 彻底移除；「格式变化」「段落标记变化」「移动」一并落实。原文内容一个字不改。</li>
+      <li><b>批注</b>：原样保留（勾了才删）。</li>
+      <li><b>文件名格式</b>：<code>YYYYMMDD-报纸名返稿-标题-译者译-审校审.docx</code></li>
+      <li><b>日期</b>：一律补齐成 8 位。八位不动；六位 <code>261114</code> → <code>20261114</code>；四位 <code>1114</code> → <code>20261114</code>。</li>
+      <li><b>译者 / 审校</b>：文件名里没有，就去正文里找「翻译|某某」「审校|某某」那一行补进来。</li>
+      <li>老式 <code>.doc</code>（二进制）读不了，请先在 Word 里「另存为 .docx」。</li>
+    </ul>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   返稿神器 · 纯本地
+   ------------------------------------------------------------
+   1) ZIP 读取 / 重建（未改动的条目按原始压缩字节整段搬运，保证零损伤）
+   2) DOCX 接受全部修订（保留批注）
+   3) 文件名规范化
+   ============================================================ */
+(function(){
+"use strict";
+
+const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+/* ---------- 小工具 ---------- */
+function ln(n){ return n && n.nodeType === 1 ? (n.localName || String(n.nodeName).replace(/^.*:/, "")) : null; }
+function tag(n){ return n && n.nodeType === 1 ? n.localName : null; }
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ---------- CRC32 ---------- */
+const CRC_TABLE = (function(){
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++){
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* ---------- 字节写入器 ---------- */
+function ByteW(cap){
+  this.b = new Uint8Array(cap || 1 << 18);
+  this.p = 0;
+}
+ByteW.prototype._need = function(n){
+  if (this.p + n <= this.b.length) return;
+  let c = this.b.length * 2;
+  while (c < this.p + n) c *= 2;
+  const nb = new Uint8Array(c);
+  nb.set(this.b.subarray(0, this.p));
+  this.b = nb;
+};
+ByteW.prototype.u8  = function(v){ this._need(1); this.b[this.p++] = v & 255; };
+ByteW.prototype.u16 = function(v){ this._need(2); this.b[this.p++] = v & 255; this.b[this.p++] = (v >>> 8) & 255; };
+ByteW.prototype.u32 = function(v){ v = Math.floor(v); this.u16(v & 0xFFFF); this.u16(Math.floor(v / 65536) & 0xFFFF); };
+ByteW.prototype.raw = function(u8){ if (!u8.length) return; this._need(u8.length); this.b.set(u8, this.p); this.p += u8.length; };
+ByteW.prototype.out = function(){ return this.b.subarray(0, this.p); };
+
+/* ============================================================
+   ZIP 读取
+   ============================================================ */
+function parseZip(buf){
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  let eocd = -1;
+  const min = Math.max(0, buf.byteLength - 66000);
+  for (let p = buf.byteLength - 22; p >= min; p--){
+    if (dv.getUint32(p, true) === 0x06054B50){ eocd = p; break; }
+  }
+  if (eocd < 0) throw new Error("不是 zip / docx 文件");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder("utf-8");
+  const list = [];
+  for (let i = 0; i < count; i++){
+    if (dv.getUint32(off, true) !== 0x02014B50) break;
+    const flags     = dv.getUint16(off + 8, true);
+    const method    = dv.getUint16(off + 10, true);
+    const time      = dv.getUint16(off + 12, true);
+    const date      = dv.getUint16(off + 14, true);
+    const crc       = dv.getUint32(off + 16, true);
+    const compSize  = dv.getUint32(off + 20, true);
+    const uncompSize= dv.getUint32(off + 24, true);
+    const nameLen   = dv.getUint16(off + 28, true);
+    const extraLen  = dv.getUint16(off + 30, true);
+    const cmtLen    = dv.getUint16(off + 32, true);
+    const localOff  = dv.getUint32(off + 42, true);
+    const name = dec.decode(u8.subarray(off + 46, off + 46 + nameLen));
+    list.push({ name, flags, method, time, date, crc, compSize, uncompSize, localOff });
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return { list, u8, dv };
+}
+function entryDataStart(z, e){
+  const nameLen  = z.dv.getUint16(e.localOff + 26, true);
+  const extraLen = z.dv.getUint16(e.localOff + 28, true);
+  return e.localOff + 30 + nameLen + extraLen;
+}
+async function inflateRaw(u8){
+  if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器不支持解压（需要 Chrome 103+ / Edge / Firefox 113+ / Safari 16.4+）");
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function deflateRaw(u8){
+  if (typeof CompressionStream === "undefined") return null;
+  const s = new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function readEntry(z, e){
+  const start = entryDataStart(z, e);
+  const raw = z.u8.subarray(start, start + e.compSize);
+  if (e.method === 0) return raw.slice();
+  if (e.method === 8) return await inflateRaw(raw);
+  throw new Error("不支持的压缩方式 " + e.method);
+}
+const dec8 = new TextDecoder("utf-8");
+const enc8 = new TextEncoder();
+
+/* ============================================================
+   ZIP 重建
+   updates: { "word/document.xml": Uint8Array(新内容，未压缩) }
+   —— 没列进 updates 的条目，直接把原始压缩字节搬过去，crc/大小沿用，
+      做到「除了改过的那一个 part，其余字节完全一致」。
+   ============================================================ */
+async function rebuildZip(z, updates){
+  const out = new ByteW(z.u8.length + 65536);
+  const central = [];
+  for (const e of z.list){
+    const start = entryDataStart(z, e);
+    let method = e.method, crc = e.crc, comp = e.compSize, uncomp = e.uncompSize;
+    let payload;
+
+    if (Object.prototype.hasOwnProperty.call(updates, e.name)){
+      const plain = updates[e.name];
+      uncomp = plain.length;
+      crc = crc32(plain);
+      if (e.method === 8){
+        const z2 = await deflateRaw(plain);
+        if (z2 && z2.length < plain.length){ payload = z2; comp = z2.length; method = 8; }
+        else { payload = plain; comp = plain.length; method = 0; }
+      } else {
+        payload = plain; comp = plain.length; method = 0;
+      }
+    } else {
+      payload = z.u8.subarray(start, start + e.compSize);   // 原样搬运
+    }
+
+    const localOff = out.p;
+    const flags = e.flags & ~0x0008;   // 清掉 data descriptor 位：我们现在直接写实际大小
+    out.u32(0x04034B50); out.u16(20); out.u16(flags); out.u16(method);
+    out.u16(e.time); out.u16(e.date); out.u32(crc); out.u32(comp); out.u32(uncomp);
+    const nameB = enc8.encode(e.name);
+    out.u16(nameB.length); out.u16(0); out.raw(nameB); out.raw(payload);
+    central.push({ e, flags, method, crc, comp, uncomp, nameB, localOff });
+  }
+
+  const cdStart = out.p;
+  for (const c of central){
+    out.u32(0x02014B50); out.u16(20); out.u16(20); out.u16(c.flags); out.u16(c.method);
+    out.u16(c.e.time); out.u16(c.e.date); out.u32(c.crc); out.u32(c.comp); out.u32(c.uncomp);
+    out.u16(c.nameB.length); out.u16(0); out.u16(0);
+    out.u16(0); out.u16(0); out.u32(0); out.u32(c.localOff);
+    out.raw(c.nameB);
+  }
+  const cdSize = out.p - cdStart;
+  out.u32(0x06054B50); out.u16(0); out.u16(0);
+  out.u16(central.length); out.u16(central.length);
+  out.u32(cdSize); out.u32(cdStart); out.u16(0);
+  return out.out();
+}
+
+/* ============================================================
+   DOCX 接受全部修订
+   ============================================================ */
+const _CHG = ["rPrChange","pPrChange","tblPrChange","trPrChange","tcPrChange",
+              "sectPrChange","tblGridChange","numberingChange"];
+const _RANGE = ["moveFromRangeStart","moveFromRangeEnd","moveToRangeStart","moveToRangeEnd",
+                "customXmlInsRangeStart","customXmlInsRangeEnd",
+                "customXmlDelRangeStart","customXmlDelRangeEnd",
+                "customXmlMoveFromRangeStart","customXmlMoveFromRangeEnd",
+                "customXmlMoveToRangeStart","customXmlMoveToRangeEnd"];
+
+function closestAncestor(n, name){
+  let p = n.parentNode;
+  while (p && p.nodeType === 1){
+    if (ln(p) === name) return p;
+    p = p.parentNode;
+  }
+  return null;
+}
+function unwrap(n){
+  const par = n.parentNode;
+  if (!par) return;
+  while (n.firstChild) par.insertBefore(n.firstChild, n);
+  par.removeChild(n);
+}
+
+function acceptRevisionsInXml(xmlText, stat){
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  const root = doc.documentElement;
+  if (!root || root.getElementsByTagName("parsererror").length) throw new Error("document.xml 解析失败");
+  const all = name => Array.prototype.slice.call(root.getElementsByTagNameNS(W, name));
+
+  /* --- ① 段落标记被删除的：与下一段合并（Word 的「接受」就是这么做的） --- */
+  const handled = new Set();
+  for (const d of all("del").concat(all("moveFrom"))){
+    const rPr = d.parentNode;
+    if (!rPr || ln(rPr) !== "rPr") continue;
+    const pPr = rPr.parentNode;
+    if (!pPr || ln(pPr) !== "pPr") continue;
+    const p = pPr.parentNode;
+    if (!p || ln(p) !== "p") { handled.add(d); rPr.removeChild(d); continue; }
+    handled.add(d);
+    // 找同一父节点下的下一个段落
+    let nx = p.nextElementSibling;
+    while (nx && ln(nx) !== "p") nx = nx.nextElementSibling;
+    if (!nx){ if (d.parentNode) d.parentNode.removeChild(d); continue; }
+    // pPr 必须是 <w:p> 的第一个子元素，插到它后面
+    const anchor = (nx.firstChild && ln(nx.firstChild) === "pPr") ? nx.firstChild.nextSibling : nx.firstChild;
+    Array.prototype.slice.call(p.childNodes).forEach(function(c){
+      if (c.nodeType === 1 && ln(c) === "pPr") return;   // 本段自己的段落属性丢掉
+      nx.insertBefore(c, anchor);
+    });
+    if (p.parentNode) p.parentNode.removeChild(p);
+    stat.merge += 1;
+  }
+
+  /* --- ② 删除类：整段移除 --- */
+  for (const d of all("del").concat(all("moveFrom"))){
+    if (handled.has(d) || !d.parentNode) continue;
+    const par = d.parentNode;
+    if (ln(par) === "trPr"){                    // 整行被删
+      const tr = closestAncestor(d, "tr");
+      if (tr && tr.parentNode) tr.parentNode.removeChild(tr); else par.removeChild(d);
+      stat.del += 1; continue;
+    }
+    if (ln(par) === "tcPr"){                    // 单元格属性里的删除标记
+      par.removeChild(d); continue;
+    }
+    par.removeChild(d);
+    stat.del += 1;
+  }
+
+  /* --- ③ 插入类：拆壳，内容留下 --- */
+  for (const n of all("ins").concat(all("moveTo"))){
+    if (!n.parentNode) continue;
+    const par = n.parentNode, pl = ln(par);
+    if (pl === "rPr" || pl === "trPr" || pl === "tcPr" || pl === "pPr" || pl === "sectPr"){
+      par.removeChild(n);                       // 段落标记 / 行的插入标记，标记本身删掉
+      stat.insMark += 1;
+      continue;
+    }
+    unwrap(n);
+    stat.ins += 1;
+  }
+
+  /* --- ④ 格式变更记录：接受 = 直接扔掉旧值 --- */
+  for (const name of _CHG){
+    for (const n of all(name)) if (n.parentNode) n.parentNode.removeChild(n);
+  }
+
+  /* --- ⑤ 移动 / 自定义 XML 的范围标记 --- */
+  for (const name of _RANGE){
+    for (const n of all(name)) if (n.parentNode) n.parentNode.removeChild(n);
+  }
+
+  /* --- ⑥ 单元格级插入/删除/合并 --- */
+  for (const n of all("cellDel")){
+    const tc = closestAncestor(n, "tc");
+    if (tc && tc.parentNode) tc.parentNode.removeChild(tc); else if (n.parentNode) n.parentNode.removeChild(n);
+  }
+  for (const n of all("cellIns").concat(all("cellMerge"))){
+    if (n.parentNode) n.parentNode.removeChild(n);
+  }
+
+  const s = new XMLSerializer().serializeToString(doc);
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + s.replace(/^<\?xml[^?]*\?>\s*/, "");
+}
+
+/* 批注全删（可选） */
+function stripCommentsInXml(xmlText, stat){
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  const root = doc.documentElement;
+  const all = name => Array.prototype.slice.call(root.getElementsByTagNameNS(W, name));
+  for (const name of ["commentRangeStart","commentRangeEnd","commentReference"]){
+    for (const n of all(name)){
+      if (!n.parentNode) continue;
+      if (ln(n.parentNode) === "r"){ const r = n.parentNode; if (r.parentNode) r.parentNode.removeChild(r); }
+      else n.parentNode.removeChild(n);
+      stat.comments += 1;
+    }
+  }
+  const s = new XMLSerializer().serializeToString(doc);
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + s.replace(/^<\?xml[^?]*\?>\s*/, "");
+}
+
+/* 关掉「修订」开关 */
+function killTrackChanges(xmlText){
+  if (xmlText.indexOf("trackChanges") < 0) return null;
+  const out = xmlText
+    .replace(/<w:trackChanges\s*\/>/g, "")
+    .replace(/<w:trackChanges\b[^>]*>[\s\S]*?<\/w:trackChanges>/g, "");
+  return out === xmlText ? null : out;
+}
+
+/* ============================================================
+   取正文文本 / 角色
+   ============================================================ */
+function paraTexts(xmlText){
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  const ps = Array.prototype.slice.call(doc.getElementsByTagNameNS(W, "p"));
+  return ps.map(function(p){
+    let s = "";
+    (function walk(node){
+      for (let c = node.firstChild; c; c = c.nextSibling){
+        if (c.nodeType !== 1) continue;
+        const t = ln(c);
+        if (t === "del" || t === "delText" || t === "instrText" || t === "pPr" || t === "rPr" || t === "commentReference") continue;
+        if (t === "t"){ s += c.textContent; continue; }
+        if (t === "tab"){ s += "\t"; continue; }
+        if (t === "br" || t === "cr"){ s += "\n"; continue; }
+        walk(c);
+      }
+    })(p);
+    return s;
+  }).filter(function(s){ return s.trim(); });
+}
+
+const ROLE = {
+  trans: /(?:翻\s*译|译\s*者)\s*[|｜:：]\s*([^\s|｜:：，,。；;]{1,20})/,
+  rev  : /(?:审\s*校|校\s*对|审\s*核|责\s*任\s*编\s*辑|责\s*编)\s*[|｜:：]\s*([^\s|｜:：，,。；;]{1,20})/
+};
+function pickRole(texts, re){
+  // 先找「翻译|某某」这种整行
+  for (let i = texts.length - 1; i >= 0; i--){
+    const t = texts[i].trim();
+    if (t.length > 40) continue;
+    const m = t.match(re);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+function pickRoleTail(texts){
+  // 「徐芷晴 译」这种行尾写法
+  for (let i = texts.length - 1; i >= 0; i--){
+    const t = texts[i].trim();
+    if (t.length > 30) continue;
+    let m = t.match(/^([\u4e00-\u9fa5]{2,4})\s*译\s*$/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function docYear(coreXml){
+  if (!coreXml) return null;
+  const m = coreXml.match(/<dcterms:(?:created|modified)[^>]*>\s*(\d{4})-/) ||
+            coreXml.match(/(\d{4})-\d{2}-\d{2}T/);
+  return m ? m[1] : null;
+}
+
+/* ============================================================
+   文件名规范化
+   ============================================================ */
+const SEP = "[\\-－—–_\\s丨|｜.、]";
+function buildName(rawName, info, opt){
+  const changes = [];
+  let base = rawName, ext = "";
+  const dot = rawName.lastIndexOf(".");
+  if (dot > 0){ base = rawName.slice(0, dot); ext = rawName.slice(dot); }
+
+  // 去掉「(1)」「- 副本」
+  const before0 = base;
+  base = base.replace(/\s*[（(]\s*\d{1,2}\s*[)）]\s*$/, "")
+             .replace(/\s*[-－—]?\s*副本\s*$/, "")
+             .trim();
+  if (base !== before0) changes.push("去掉重复标记 (1)/副本");
+
+  // ---- ① 日期 ----
+  let dateTok = null, rest = base;
+  let m;
+  // ① 2026-11-08 / 2026.11.8 / 2026年11月8日 这类带分隔符的完整日期
+  if ((m = base.match(/^(\d{4})\s*[-－—–./年]\s*(\d{1,2})\s*[-－—–./月]\s*(\d{1,2})\s*日?/))){
+    const mm2 = m[2].padStart(2, "0"), dd2 = m[3].padStart(2, "0");
+    dateTok = m[1] + mm2 + dd2; rest = base.slice(m[0].length);
+    if (m[0].replace(/\d/g, "") !== "-") changes.push("日期写法规范成 " + dateTok);
+  } else if ((m = base.match(/^(\d{8})(?=$|[^0-9])/))){
+    dateTok = m[1]; rest = base.slice(8);
+  } else if ((m = base.match(/^(\d{6})(?=$|[^0-9])/))){
+    dateTok = "20" + m[1]; rest = base.slice(6);
+    changes.push("日期 6 位 " + m[1] + " → " + dateTok);
+  } else if ((m = base.match(/^(\d{4})(?=$|[^0-9])/))){
+    const y = opt.yearMode === "now" ? String(new Date().getFullYear())
+            : opt.yearMode === "fixed" ? opt.fixedYear
+            : (info.year || String(new Date().getFullYear()));
+    dateTok = y + m[1]; rest = base.slice(4);
+    changes.push("日期 4 位 " + m[1] + " → " + dateTok);
+  } else {
+    const y = opt.yearMode === "now" ? String(new Date().getFullYear())
+            : opt.yearMode === "fixed" ? opt.fixedYear
+            : (info.year || String(new Date().getFullYear()));
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    dateTok = y + mm + dd;
+    changes.push("文件名没有日期，补 " + dateTok);
+  }
+  // 校验八位日期合法性
+  const dm = dateTok.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (dm){
+    const yy = +dm[1], mo = +dm[2], dd = +dm[3];
+    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || yy < 1990 || yy > 2100)
+      changes.push("⚠ 日期 " + dateTok + " 看着不像真日期，请核对");
+  }
+
+  rest = rest.replace(new RegExp("^" + SEP + "+"), "");
+
+  // ---- ② 报纸名 / 返稿 ----
+  const MAST = (opt.masthead || "").trim(), MARK = (opt.mark || "返稿").trim();
+  const hadMark = rest.indexOf(MARK) > -1;
+  let head = "", hasHead = false;
+  if (MAST && rest.indexOf(MAST) === 0){
+    head = MAST; hasHead = true;
+    rest = rest.slice(MAST.length);
+    if (rest.indexOf(MARK) === 0) rest = rest.slice(MARK.length);
+  } else if (MAST && opt.pos !== "end" && rest.indexOf(MAST) > 0){
+    // 报纸名不在开头（少见）——只做兜底提示
+    changes.push("⚠ 报纸名不在文件名开头，按原样保留");
+  }
+  rest = rest.replace(new RegExp("^" + SEP + "+"), "");
+
+  // ---- ③ 尾巴上的 译者 / 审校 ----
+  let trans = null, rev = null;
+  function grabTail(re){
+    const mm = rest.match(re);
+    if (!mm) return null;
+    rest = rest.slice(0, mm.index).replace(new RegExp(SEP + "+$"), "");
+    return mm[1].trim();
+  }
+  rev   = grabTail(new RegExp(SEP + "?([^" + SEP.slice(1, -1) + "]{1,10}?)\\s*审$"));
+  trans = grabTail(new RegExp(SEP + "?([^" + SEP.slice(1, -1) + "]{1,10}?)\\s*译$"));
+
+  // ---- ④ 缺的从正文补 ----
+  if (!trans && info.translator){ trans = info.translator; changes.push("译者取自正文：" + trans); }
+  if (!rev && info.reviewer){ rev = info.reviewer; changes.push("审校取自正文：" + rev); }
+  if (!trans) changes.push("⚠ 没找到译者");
+  if (!rev)   changes.push("⚠ 没找到审校");
+
+  const title = rest.replace(new RegExp("^" + SEP + "+|" + SEP + "+$", "g"), "").trim();
+
+  // ---- ⑤ 拼装 ----
+  const parts = [];
+  const headPart = (hasHead ? head : (MAST || "")) ;
+  // 已经有「返稿」的不重复加（幂等）
+  const putMast = (withMark) => headPart + (withMark ? MARK : "");
+  const mastOn = (hasHead || MAST) && opt.pos !== "end";
+
+  if (opt.pos === "date"){
+    parts.push(dateTok + (hadMark ? "" : MARK));
+    if (mastOn) parts.push(headPart);
+  } else {
+    parts.push(dateTok);
+    if (opt.pos === "before"){
+      if (mastOn) parts.push(headPart);
+      parts.push(MARK);
+    } else if (opt.pos === "end"){
+      if (mastOn) parts.push(headPart);
+    } else {
+      if (mastOn) parts.push(putMast(true));
+    }
+  }
+  if (title) parts.push(title);
+  if (trans) parts.push(trans + "译");
+  if (rev)   parts.push(rev + "审");
+  if (opt.pos === "end" && !hadMark) parts.push(MARK);
+
+  const name = parts.filter(Boolean).join("-") + ext;
+  return { name, changes, trans, rev, title, date: dateTok };
+}
+
+/* ============================================================
+   主流程
+   ============================================================ */
+async function processDocx(buf, fileName, opt){
+  const z = parseZip(buf);
+  const byName = {};
+  z.list.forEach(function(e){ byName[e.name] = e; });
+
+  if (!byName["word/document.xml"]) throw new Error("缺 word/document.xml，不是有效的 docx");
+
+  const stat = { ins: 0, del: 0, insMark: 0, merge: 0, comments: 0, parts: [] };
+  const updates = {};
+
+  // 需要处理修订的部件
+  const targets = ["word/document.xml"];
+  z.list.forEach(function(e){
+    if (/^word\/(header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(e.name)) targets.push(e.name);
+  });
+
+  let mainXml = null;
+  for (const nm of targets){
+    const e = byName[nm];
+    if (!e) continue;
+    let xml = dec8.decode(await readEntry(z, e));
+    if (nm === "word/document.xml") mainXml = xml;
+    if (xml.indexOf("<w:ins") < 0 && xml.indexOf("<w:del") < 0) continue;
+    const before = stat.ins + stat.del + stat.insMark + stat.merge;
+    let out = acceptRevisionsInXml(xml, stat);
+    if (opt.dropComments) out = stripCommentsInXml(out, stat);
+    updates[nm] = enc8.encode(out);
+    stat.parts.push(nm);
+    void before;
+  }
+
+  // 批注引用（不处理修订时也要能删）
+  if (opt.dropComments && !updates["word/document.xml"] && mainXml){
+    updates["word/document.xml"] = enc8.encode(stripCommentsInXml(mainXml, stat));
+  }
+
+  // 修订开关
+  if (!opt.keepTrack && byName["word/settings.xml"]){
+    const xml = dec8.decode(await readEntry(z, byName["word/settings.xml"]));
+    const out = killTrackChanges(xml);
+    if (out != null) updates["word/settings.xml"] = enc8.encode(out);
+  }
+
+  // 批注部件整包删掉
+  if (opt.dropComments){
+    for (const nm of Object.keys(byName)){
+      if (/^word\/(comments|commentsExtended|commentsIds|commentsExtensible)\.xml$/.test(nm)){
+        updates[nm] = enc8.encode(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' +
+          '<w:comments xmlns:w="' + W + '"/>');
+      }
+    }
+  }
+
+  // 角色 + 年份
+  const texts = mainXml ? paraTexts(mainXml) : [];
+  const info = {
+    translator: pickRole(texts, ROLE.trans) || pickRoleTail(texts),
+    reviewer:   pickRole(texts, ROLE.rev),
+    year: byName["docProps/core.xml"]
+      ? docYear(dec8.decode(await readEntry(z, byName["docProps/core.xml"])))
+      : null
+  };
+
+  const built = buildName(fileName, info, opt);
+  const outBuf = await rebuildZip(z, updates);
+  return { bytes: outBuf, stat, info, built, origName: fileName };
+}
+
+/* ============================================================
+   打包下载
+   ============================================================ */
+function zipStore(files){
+  const out = new ByteW(1 << 20);
+  const central = [];
+  for (const f of files){
+    const nameB = enc8.encode(f.name);
+    const data = f.bytes;
+    const crc = crc32(data);
+    const localOff = out.p;
+    out.u32(0x04034B50); out.u16(20); out.u16(0x0800); out.u16(0);
+    out.u16(0); out.u16(0x21); out.u32(crc); out.u32(data.length); out.u32(data.length);
+    out.u16(nameB.length); out.u16(0); out.raw(nameB); out.raw(data);
+    central.push({ nameB, crc, size: data.length, localOff });
+  }
+  const cdStart = out.p;
+  for (const c of central){
+    out.u32(0x02014B50); out.u16(20); out.u16(20); out.u16(0x0800); out.u16(0);
+    out.u16(0); out.u16(0x21); out.u32(c.crc); out.u32(c.size); out.u32(c.size);
+    out.u16(c.nameB.length); out.u16(0); out.u16(0);
+    out.u16(0); out.u16(0); out.u32(0); out.u32(c.localOff);
+    out.raw(c.nameB);
+  }
+  const cdSize = out.p - cdStart;
+  out.u32(0x06054B50); out.u16(0); out.u16(0);
+  out.u16(central.length); out.u16(central.length);
+  out.u32(cdSize); out.u32(cdStart); out.u16(0);
+  return out.out();
+}
+
+const MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+function download(bytes, name){
+  const blob = new Blob([bytes], { type: MIME });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+const RESULTS = [];
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, function(c){
+    return ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c];
+  });
+}
+function optFromUi(){
+  return {
+    masthead: document.getElementById("optMast").value,
+    mark: document.getElementById("optMark").value || "返稿",
+    pos: document.getElementById("optPos").value,
+    yearMode: document.getElementById("optYear").value,
+    fixedYear: "2026",
+    dropComments: document.getElementById("optDropComments").checked,
+    keepTrack: document.getElementById("optKeepTrack").checked
+  };
+}
+
+function render(){
+  const box = document.getElementById("list");
+  if (!RESULTS.length){ box.innerHTML = '<div class="empty">还没有文件</div>'; document.getElementById("bar").hidden = true; return; }
+  box.innerHTML = RESULTS.map(function(r, i){
+    if (r.error){
+      return '<div class="row bad"><div class="fn old">' + esc(r.origName) + '</div>' +
+        '<div class="meta"><span class="tag bad">✕ ' + esc(r.error) + '</span></div></div>';
+    }
+    const s = r.stat;
+    const tags = [];
+    if (s.ins) tags.push('<span class="tag ok">接受插入 ' + s.ins + '</span>');
+    if (s.del) tags.push('<span class="tag ok">移除删除 ' + s.del + '</span>');
+    if (s.merge) tags.push('<span class="tag ok">合并段落 ' + s.merge + '</span>');
+    if (!s.ins && !s.del && !s.merge) tags.push('<span class="tag">没有修订</span>');
+    if (r.built.changes.length) r.built.changes.forEach(function(c){ tags.push('<span class="tag warn">' + esc(c) + '</span>'); });
+    return '<div class="row">' +
+      '<div class="fn old">' + esc(r.origName) + '</div>' +
+      '<div class="fn new">' + esc(r.built.name) + '</div>' +
+      '<div class="meta">' + tags.join("") + '</div>' +
+      '<div class="acts"><button class="primary" data-dl="' + i + '">⬇ 下载</button></div>' +
+      '</div>';
+  }).join("");
+  document.getElementById("bar").hidden = false;
+}
+
+async function handleFiles(fileList){
+  const opt = optFromUi();
+  const files = Array.prototype.slice.call(fileList);
+  for (const f of files){
+    const rec = { origName: f.name };
+    try {
+      if (/\.doc$/i.test(f.name)) throw new Error("老式 .doc 读不了，请先「另存为 .docx」");
+      if (!/\.docx$/i.test(f.name)) throw new Error("只支持 .docx");
+      const buf = await f.arrayBuffer();
+      const r = await processDocx(buf, f.name, opt);
+      Object.assign(rec, r);
+    } catch (e){
+      rec.error = e && e.message ? e.message : String(e);
+    }
+    RESULTS.push(rec);
+    render();
+  }
+}
+
+function bind(){
+  const drop = document.getElementById("drop");
+  const input = document.getElementById("file");
+  drop.addEventListener("click", function(){ input.click(); });
+  input.addEventListener("change", function(){ handleFiles(input.files); input.value = ""; });
+  ["dragenter","dragover"].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); });
+  });
+  ["dragleave","drop"].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); });
+  });
+  drop.addEventListener("drop", function(e){
+    if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+  });
+
+  document.getElementById("list").addEventListener("click", function(e){
+    const b = e.target.closest("button[data-dl]");
+    if (!b) return;
+    const r = RESULTS[+b.getAttribute("data-dl")];
+    if (r && r.bytes) download(r.bytes, r.built.name);
+  });
+
+  document.getElementById("dlAll").addEventListener("click", function(){
+    const ok = RESULTS.filter(function(r){ return r.bytes; });
+    if (!ok.length) return toast("没有可下载的文件");
+    if (ok.length === 1) return download(ok[0].bytes, ok[0].built.name);
+    const z = zipStore(ok.map(function(r){ return { name: r.built.name, bytes: r.bytes }; }));
+    download(z, "返稿-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + ".zip");
+  });
+
+  document.getElementById("clear").addEventListener("click", function(){
+    RESULTS.length = 0; render();
+  });
+
+  ["optMast","optMark","optPos","optYear","optDropComments","optKeepTrack"].forEach(function(id){
+    document.getElementById(id).addEventListener("change", function(){
+      // 改设置后重算文件名（不重新解析文档）
+      RESULTS.forEach(function(r){
+        if (r.error || !r.bytes) return;
+        r.built = buildName(r.origName, r.info, optFromUi());
+      });
+      render();
+    });
+  });
+}
+
+window.__core = {
+  parseZip, rebuildZip, acceptRevisionsInXml, stripCommentsInXml, killTrackChanges,
+  paraTexts, buildName, processDocx, readEntry, crc32, _W: W
+};
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+else bind();
+})();
+</script>
+</body>
+</html>
