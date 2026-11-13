@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f0f14">
+<title>发稿神器 · Word 字数统计（逐段勾选 · 多口径）</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f5f5f7; --card:#fff; --ink:#15151c; --dim:#71717f; --line:#e4e4ec;
+  --accent:#4f46e5; --accent-2:#6366f1; --soft:#eeedfd; --ok:#0f9d58; --warn:#b45309;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;
+}
+html[data-theme=dark]{
+  --bg:#0f0f14; --card:#17171f; --ink:#e9e9f1; --dim:#9595a6; --line:#272733;
+  --accent:#818cf8; --accent-2:#a5b4fc; --soft:#1e1e33; --ok:#34d399; --warn:#fbbf24;
+}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+.wrap{max-width:820px;margin:0 auto;padding:0 14px 120px}
+
+/* ---------- header ---------- */
+.top{position:sticky;top:0;z-index:30;background:var(--bg);background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;
+  padding:11px 16px;margin:0 -14px}
+.brand{font-size:15.5px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:7px}
+.brand i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--accent);
+  background:var(--soft);padding:2px 7px;border-radius:999px;letter-spacing:.02em}
+.spacer{flex:1}
+.ibtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;
+  width:36px;height:36px;font-size:15px;cursor:pointer;display:grid;place-items:center}
+
+/* ---------- import ---------- */
+.drop{margin:16px 0;border:1.5px dashed var(--line);border-radius:16px;background:var(--card);
+  padding:26px 18px;text-align:center;transition:.18s}
+.drop.hot{border-color:var(--accent);background:var(--soft)}
+.drop .ico{font-size:30px;line-height:1}
+.drop h3{margin:10px 0 4px;font-size:15.5px;font-weight:650}
+.drop p{margin:0;color:var(--dim);font-size:12.5px;line-height:1.7}
+.drop .row{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+input[type=file]{display:none}
+.btn{display:inline-flex;align-items:center;gap:6px;justify-content:center;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:11px;padding:10px 16px;font:inherit;font-size:13.5px;font-weight:600;
+  cursor:pointer;min-height:42px}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:6px 11px;min-height:32px;font-size:12.5px;border-radius:9px;font-weight:550}
+.btn.ghost{background:transparent}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- doc title ---------- */
+.titlecard{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:16px;margin-bottom:12px;display:flex;gap:14px;align-items:flex-start}
+.tlabel{font-size:11px;color:var(--dim);letter-spacing:.06em;font-weight:600;text-transform:uppercase}
+#docTitle{margin:3px 0 0;font-size:18px;font-weight:700;line-height:1.4;letter-spacing:-.02em;
+  word-break:break-word}
+.srcbadge{font-size:10px;font-weight:700;color:var(--accent);background:var(--soft);
+  padding:1px 7px;border-radius:999px;letter-spacing:.02em;text-transform:none;margin-left:6px}
+.mini-select{margin-top:9px;width:100%;background:var(--bg);border:1px solid var(--line);
+  color:var(--dim);border-radius:9px;padding:7px 10px;font:inherit;font-size:12px;outline:none}
+.actrow{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:8px;margin-bottom:12px}
+.actbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:13px;
+  padding:10px 6px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;min-height:56px}
+.actbtn:active{transform:scale(.97);background:var(--soft)}
+.actbtn i{font-style:normal;font-size:16px;line-height:1}
+.actbtn.time{background:var(--soft);border-color:transparent;color:var(--accent)}
+.actbtn.time span{font-family:var(--mono);font-size:11px;letter-spacing:-.02em}
+.actbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tsrc{font-size:11.5px;color:var(--dim);margin-top:5px}
+.linkbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:11.5px;
+  font-weight:650;cursor:pointer;padding:0;margin-left:8px;text-decoration:underline;
+  text-underline-offset:2px}
+.copybtn{flex:0 0 auto;border:0;background:var(--soft);color:var(--accent);
+  border-radius:11px;padding:10px 14px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;
+  white-space:nowrap;min-height:42px}
+.copybtn:active{transform:scale(.96)}
+
+.cutbar{display:flex;align-items:center;gap:9px;background:#fff7ed;border:1px solid #fed7aa;
+  border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.5;
+  color:#9a3412}
+html[data-theme=dark] .cutbar{background:#2a1c0d;border-color:#5c3a12;color:#fdba74}
+.cutico{flex:0 0 auto;font-size:14px}
+.cuttxt{flex:1;min-width:0}
+.cuttxt b{font-family:var(--mono);font-weight:700}
+.cutbtn{flex:0 0 auto;border:1px solid currentColor;background:transparent;color:inherit;
+  border-radius:8px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:650;cursor:pointer}
+
+/* ---------- hero ---------- */
+.hero{background:linear-gradient(150deg,var(--accent),var(--accent-2));color:#fff;
+  border-radius:18px;padding:20px 20px 18px;margin-bottom:12px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-60px;width:170px;height:170px;
+  background:rgba(255,255,255,.13);border-radius:50%}
+.heroNum{display:flex;align-items:baseline;gap:7px}
+.heroNum b{font-size:46px;line-height:1;font-weight:750;font-family:var(--mono);
+  letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.heroNum span{font-size:14px;opacity:.9;font-weight:600}
+.heroCap{font-size:12px;opacity:.85;margin-top:4px;font-weight:550}
+.heroSub{font-size:12.5px;opacity:.92;margin-top:10px;position:relative}
+.bar{height:5px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:11px;overflow:hidden;
+  position:relative}
+.bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .25s ease}
+
+/* ---------- metric grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px}
+.mcard{background:var(--card);border:1.5px solid var(--line);border-radius:13px;padding:11px 13px;
+  cursor:pointer;transition:.15s;position:relative}
+.mcard:active{transform:scale(.985)}
+.mcard.on{border-color:var(--accent);background:var(--soft)}
+.mcard .mn{font-size:11.5px;color:var(--dim);font-weight:600;display:flex;align-items:center;gap:5px}
+.mcard.on .mn{color:var(--accent)}
+.mcard .mv{font-size:21px;font-weight:700;font-family:var(--mono);font-variant-numeric:tabular-nums;
+  letter-spacing:-.02em;margin-top:1px}
+.mcard .md{font-size:10.5px;color:var(--dim);line-height:1.4;margin-top:1px;min-height:14px}
+.mcard .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:0;flex:0 0 auto}
+.mcard.on .dot{opacity:1}
+.minor{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--dim);
+  padding:4px 2px 0;margin-bottom:16px;font-family:var(--mono)}
+.minor b{color:var(--ink);font-weight:650}
+.minor button{margin-left:auto;border:0;background:none;color:var(--accent);font:inherit;
+  font-size:12px;font-weight:600;cursor:pointer;padding:0}
+
+/* ---------- toolbar ---------- */
+.tools{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:11px;margin-bottom:12px;position:sticky;top:59px;z-index:20}
+.trow{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.trow+.trow{margin-top:8px}
+.search{flex:1;min-width:120px;background:var(--bg);border:1px solid var(--line);color:var(--ink);
+  border-radius:9px;padding:8px 11px;font:inherit;font-size:13px;outline:none;min-height:34px}
+.search:focus{border-color:var(--accent)}
+.typechips{display:flex;gap:5px;flex-wrap:wrap}
+.tchip{border:1px solid var(--line);background:var(--bg);color:var(--dim);border-radius:999px;
+  padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.tchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tchip.part{border-color:var(--accent);color:var(--accent)}
+
+/* ---------- blocks ---------- */
+.blist{display:flex;flex-direction:column;gap:6px}
+.blk{display:flex;gap:10px;padding:11px 12px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;cursor:pointer;transition:.12s;align-items:flex-start}
+.blk.off{opacity:.42;background:transparent}
+.blk.off .btxt{text-decoration:line-through;text-decoration-color:var(--dim)}
+.blk.hide{display:none}
+.cb{flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:1.8px solid var(--line);
+  margin-top:2px;display:grid;place-items:center;background:var(--card);transition:.12s}
+.blk:not(.off) .cb{background:var(--accent);border-color:var(--accent)}
+.cb svg{width:12px;height:12px;stroke:#fff;stroke-width:3;fill:none;opacity:0;
+  stroke-linecap:round;stroke-linejoin:round}
+.blk:not(.off) .cb svg{opacity:1}
+.bmain{flex:1;min-width:0}
+.bmeta{display:flex;align-items:center;gap:7px;margin-bottom:3px;flex-wrap:wrap}
+.btag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;letter-spacing:.02em;
+  background:var(--bg);color:var(--dim);border:1px solid var(--line)}
+.btag.h{background:var(--soft);color:var(--accent);border-color:transparent}
+.btag.code{background:#fef3c7;color:#92400e;border-color:transparent}
+html[data-theme=dark] .btag.code{background:#3a2c10;color:#fcd34d}
+.btag.tbl{background:#d1fae5;color:#065f46;border-color:transparent}
+.btag.cut{background:#fff7ed;color:#9a3412;border-color:transparent}
+html[data-theme=dark] .btag.tbl{background:#0f3428;color:#6ee7b7}
+.bidx{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.btxt{font-size:13.5px;line-height:1.6;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.blk.open .btxt{-webkit-line-clamp:unset;display:block}
+.bnum{flex:0 0 auto;font-family:var(--mono);font-size:12.5px;font-weight:650;
+  color:var(--dim);font-variant-numeric:tabular-nums;margin-top:2px;min-width:38px;text-align:right}
+.blk:not(.off) .bnum{color:var(--accent)}
+.more{background:none;border:0;color:var(--accent);font:inherit;font-size:11.5px;
+  font-weight:600;cursor:pointer;padding:2px 0;margin-top:2px}
+
+/* ---------- sticky ---------- */
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:40;
+  background:var(--card);background:color-mix(in srgb,var(--card) 94%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  display:flex;gap:10px;align-items:center}
+.sinfo{flex:1;min-width:0;font-size:11.5px;color:var(--dim);line-height:1.35}
+.sinfo b{display:block;font-size:17px;color:var(--ink);font-family:var(--mono);
+  font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sinfo b span{font-size:11.5px;font-weight:600;color:var(--dim);font-family:var(--sans);
+  margin-left:3px;letter-spacing:0}
+.sbtns{display:flex;gap:7px}
+.sticky .btn{min-height:40px;padding:9px 13px;font-size:12.5px}
+
+/* ---------- misc ---------- */
+.toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,14px);
+  background:#111116;color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;
+  opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:88vw;text-align:center;
+  box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.toast.on{opacity:.97;transform:translate(-50%,0)}
+.err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:12px;
+  padding:12px 14px;font-size:13px;line-height:1.7;margin-bottom:12px}
+html[data-theme=dark] .err{background:#2a1215;color:#fca5a5;border-color:#5b2027}
+.err b{display:block;margin-bottom:3px}
+.empty{text-align:center;color:var(--dim);font-size:13px;padding:26px 0}
+.helpbox{margin:26px 0 8px;background:var(--card);border:1px solid var(--line);
+  border-radius:13px;overflow:hidden}
+.helpbox summary{padding:13px 15px;font-size:13px;font-weight:650;color:var(--dim);cursor:pointer;
+  list-style:none}
+.helpbox summary::-webkit-details-marker{display:none}
+.helpbox summary::before{content:"？ ";color:var(--accent);font-weight:800}
+.helpbox[open] summary{border-bottom:1px solid var(--line);color:var(--ink)}
+.helpin{padding:12px 16px 16px;font-size:12.5px;line-height:1.75;color:var(--dim)}
+.helpin p{margin:.7em 0 .25em;color:var(--ink)}
+.helpin ul{margin:.2em 0;padding-left:1.15em}
+.helpin li{margin:.25em 0}
+.helpin code,.code-like{font-family:var(--mono);font-size:11.5px;background:var(--bg);
+  padding:.08em .35em;border-radius:4px}
+.code-like{display:block;padding:8px 10px;line-height:1.9;color:var(--dim);margin:.3em 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">发稿神器 <i>Word 字数统计 · 逐段 · 多口径</i></div>
+    <div class="spacer"></div>
+    <button class="ibtn" id="reopenBtn" title="打开另一个文件" style="display:none">↺</button>
+    <button class="ibtn" id="themeBtn" title="切换深浅色">◐</button>
+  </header>
+
+  <section class="drop" id="drop">
+    <div class="ico">📄</div>
+    <h3>导入文档</h3>
+    <p>.docx / .pdf / .md / .txt　·　默认全选，可逐段勾选<br>全部在本机完成，不上传</p>
+    <div class="row">
+      <label class="btn pri">选择文件<input type="file" id="fileInput"
+        accept=".docx,.pdf,.md,.markdown,.mdown,.txt,application/pdf,text/markdown,text/plain"></label>
+      <button class="btn ghost" id="pasteBtn">粘贴 Markdown</button>
+    </div>
+  </section>
+
+  <div id="errBox"></div>
+
+  <div class="cutbar" id="cutBar" style="display:none"></div>
+
+  <section class="titlecard" id="titleCard" style="display:none">
+    <div style="flex:1;min-width:0">
+      <div class="tlabel">新闻标题 <span class="srcbadge" id="titleSrc"></span></div>
+      <h2 id="docTitle"></h2>
+      <select id="titlePick" class="mini-select" title="切换标题来源"></select>
+    </div>
+  </section>
+
+  <div class="actrow" id="actRow" style="display:none">
+    <button class="actbtn" id="copyTitleBtn"><i>📋</i><span>复制标题</span></button>
+    <button class="actbtn" id="copyNameBtn"><i>📄</i><span>复制文件名</span></button>
+    <button class="actbtn time" id="copyTimeBtn"><i>🕐</i><span id="clockTxt">--</span></button>
+  </div>
+
+  <section id="metricSection" style="display:none">
+    <div class="hero">
+      <div class="heroNum"><b id="heroVal">0</b><span id="heroUnit">字</span></div>
+      <div class="heroCap" id="heroCap">字数（汉字 + 英文单词 + 数字串）</div>
+      <div class="bar"><i id="barFill" style="width:100%"></i></div>
+      <div class="heroSub" id="heroSub"></div>
+    </div>
+    <div class="grid" id="metricGrid"></div>
+    <div class="minor" id="minorLine"></div>
+  </section>
+
+  <section class="tools" id="tools" style="display:none">
+    <div class="trow">
+      <button class="btn sm" id="selAll">全选</button>
+      <button class="btn sm" id="selNone">全不选</button>
+      <button class="btn sm" id="selInvert">反选</button>
+      <button class="btn sm ghost" id="selRange">选范围…</button>
+      <button class="btn sm" id="stripBtn" style="display:none">忽略「标题：」</button>
+    </div>
+    <div class="trow">
+      <input class="search" id="filterInput" placeholder="只显示包含…">
+      <button class="btn sm" id="selMatch">选中匹配</button>
+      <button class="btn sm ghost" id="unselMatch">取消匹配</button>
+    </div>
+    <div class="trow typechips" id="typeChips"></div>
+  </section>
+
+  <section class="blist" id="blockList"></section>
+
+  <details class="helpbox">
+    <summary>支持哪些格式 / 截止标记 / 标题从哪来</summary>
+    <div class="helpin">
+      <p><b>格式</b></p>
+      <ul>
+        <li><b>.docx</b> —— 解 zip + 解析 XML，标题取文档属性；表格、列表都能识别</li>
+        <li><b>.pdf</b> —— 内置最小 PDF 提取器（解 Flate 流 + ToUnicode CMap），不联网、不装库</li>
+        <li><b>.md / .txt</b> —— front matter、标题、列表、表格、代码块都能分块</li>
+        <li><b>.doc</b>（1997 老格式）—— 浏览器读不了，先另存为 .docx</li>
+        <li><b>扫描版 PDF</b> —— 没有文字层，需要先 OCR</li>
+      </ul>
+      <p><b>排版标记</b>（默认不计入，只剥标签、保留内容）</p>
+      <p class="code-like">（标题）（题目）【标题】[标题]〈标题〉「标题」标题： 题目: Title:
+（正文）（导语）（摘要）（编者按）（引言）</p>
+      <p><b>截止标记</b>（命中后其后不计入，全角半角括号都认）</p>
+      <p class="code-like">【以下不翻译】【以下不译】【以下内容不翻译】以下不译 以下部分不再翻译
+（完）【全文完】——完—— END THE END</p>
+      <p><b>标题来源</b>（可下拉切换）</p>
+      <ul>
+        <li>文档属性（docx 的 dc:title / PDF 的 Info）</li>
+        <li>首行标题标记：（标题）xxx / 【标题】xxx / 标题：xxx / Title: xxx</li>
+        <li>文中第一个一级标题</li>
+        <li>文件名解析：自动剥掉 <code>20261113-01</code> 这类日期序号前缀</li>
+      </ul>
+      <p><b>时间按钮</b>：显示什么就复制什么，格式 <code>YYYYMMDD HH:MM</code>。</p>
+    </div>
+  </details>
+</div>
+
+<div class="sticky" id="sticky" style="display:none">
+  <div class="sinfo">
+    <b id="sVal">0<span>字</span></b>
+    <span id="sMeta">已选 0 / 0 块</span>
+  </div>
+  <div class="sbtns">
+    <button class="btn ghost" id="copySelBtn">复制已选</button>
+    <button class="btn pri" id="copyTitleBtn2">复制标题</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==== pdf-mini.js 内联：最小 PDF 文本提取器，零依赖 ==== */
+/* 最小 PDF 文本提取器 —— 纯浏览器，无任何依赖
+ * 支持：经典 xref / 无 xref（暴力扫 obj）、FlateDecode、ObjStm、Type0(Identity-H)+ToUnicode
+ * 不依赖 pdf.js，全部基于 DecompressionStream
+ */
+(function(global){
+"use strict";
+
+function latin1(u8){
+  let s = "", CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH){
+    s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  }
+  return s;
+}
+
+async function inflateZlib(u8){
+  const ds = new DecompressionStream("deflate");
+  const ab = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(ab);
+}
+async function inflateRaw(u8){
+  const ds = new DecompressionStream("deflate-raw");
+  const ab = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+const decoder = new TextDecoder("utf-8", {fatal:false});
+const decLatin = new TextDecoder("latin1");
+
+/* ---------------- 1. 扫对象 ---------------- */
+function scanObjects(bytes){
+  const s = latin1(bytes);
+  const objs = new Map();
+  const re = /(\d+)\s+(\d+)\s+obj\b/g;
+  let m;
+  while ((m = re.exec(s))){
+    const num = +m[1];
+    const bodyStart = m.index + m[0].length;
+    const endIdx = s.indexOf("endobj", bodyStart);
+    const bodyEnd = endIdx < 0 ? s.length : endIdx;
+    const body = s.slice(bodyStart, bodyEnd);
+
+    // 找 stream
+    const sm = /\bstream(\r\n|\n|\r)/.exec(body);
+    let dict = body, streamStart = -1, streamLen = 0;
+    if (sm){
+      dict = body.slice(0, sm.index);
+      streamStart = bodyStart + sm.index + sm[0].length;
+      const lm = /\/Length\s+(\d+)/.exec(dict);
+      if (lm) streamLen = +lm[1];
+      else streamLen = 0;
+      // 校验长度是否合理，不合理就用 endstream 定位
+      if (!streamLen || streamStart + streamLen > bytes.length){
+        const e = s.indexOf("endstream", streamStart);
+        streamLen = (e < 0 ? bytes.length : e) - streamStart;
+      }
+    }
+    objs.set(num, { num, dict, streamStart, streamLen, raw: body });
+    re.lastIndex = Math.max(re.lastIndex, bodyEnd);
+  }
+  return objs;
+}
+
+function refOf(str, key){
+  const re = new RegExp("/" + key + "\\s+(\\d+)\\s+\\d+\\s+R");
+  const m = re.exec(str);
+  return m ? +m[1] : null;
+}
+
+/* ---------------- 2. 取流 ---------------- */
+async function getStream(objs, num, bytes){
+  const o = objs.get(num);
+  if (!o || o.streamStart < 0) return null;
+  const raw = bytes.subarray(o.streamStart, o.streamStart + o.streamLen);
+  const filter = (/\/Filter\s*(\[[^\]]*\]|\/\w+)/.exec(o.dict) || [])[1] || "";
+  try{
+    if (/FlateDecode/.test(filter)) return await inflateZlib(raw);
+    if (/ASCIIHexDecode/.test(filter)) return raw;
+    if (!filter) return raw;
+    // 多级过滤：先按 Flate 试
+    return await inflateZlib(raw);
+  }catch(e){
+    try { return await inflateRaw(raw); } catch(_){ return raw; }
+  }
+}
+
+/* ---------------- 3. ToUnicode CMap ---------------- */
+function parseCMap(txt){
+  const map = new Map();
+  let width = 0;
+
+  const bfc = /beginbfchar([\s\S]*?)endbfchar/g;
+  let m;
+  while ((m = bfc.exec(txt))){
+    const re = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;
+    let p;
+    while ((p = re.exec(m[1]))){
+      const code = parseInt(p[1], 16);
+      width = width || p[1].length / 2;
+      map.set(code, hexToStr(p[2]));
+    }
+  }
+  const bfr = /beginbfrange([\s\S]*?)endbfrange/g;
+  while ((m = bfr.exec(txt))){
+    const re = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([\s\S]*?)\])/g;
+    let p;
+    while ((p = re.exec(m[1]))){
+      const lo = parseInt(p[1], 16), hi = parseInt(p[2], 16);
+      width = width || p[1].length / 2;
+      if (p[4]){
+        const base = parseInt(p[4], 16);
+        for (let c = lo; c <= hi && c - lo < 65536; c++){
+          map.set(c, String.fromCharCode(base + (c - lo)));
+        }
+      } else if (p[5] !== undefined){
+        const items = p[5].match(/<([0-9A-Fa-f]+)>/g) || [];
+        items.forEach((h, i)=>{
+          map.set(lo + i, hexToStr(h.replace(/[<>]/g, "")));
+        });
+      }
+    }
+  }
+  return { map, width: width || 1 };
+}
+
+function hexToStr(hex){
+  let s = "";
+  for (let i = 0; i + 4 <= hex.length; i += 4){
+    s += String.fromCharCode(parseInt(hex.substr(i, 4), 16));
+  }
+  if (hex.length === 2) s = String.fromCharCode(parseInt(hex, 16));
+  return s;
+}
+
+/* ---------------- 4. 内容流 -> 文本 ---------------- */
+function unescapePdfString(raw){
+  // raw 是 (...) 里的内容（latin1 字符串）
+  const out = [];
+  for (let i = 0; i < raw.length; i++){
+    const c = raw[i];
+    if (c !== "\\"){ out.push(c.charCodeAt(0)); continue; }
+    const n = raw[++i];
+    if (n === undefined) break;
+    switch (n){
+      case "n": out.push(10); break;
+      case "r": out.push(13); break;
+      case "t": out.push(9); break;
+      case "b": out.push(8); break;
+      case "f": out.push(12); break;
+      case "(": out.push(40); break;
+      case ")": out.push(41); break;
+      case "\\": out.push(92); break;
+      default:
+        if (n >= "0" && n <= "7"){
+          let oct = n;
+          while (oct.length < 3 && raw[i+1] >= "0" && raw[i+1] <= "7") oct += raw[++i];
+          out.push(parseInt(oct, 8) & 0xff);
+        } else out.push(n.charCodeAt(0));
+    }
+  }
+  return new Uint8Array(out);
+}
+
+function decodeWith(codes, fontMap, bytesPerCode){
+  let s = "";
+  if (bytesPerCode === 2){
+    for (let i = 0; i + 1 < codes.length; i += 2){
+      const code = (codes[i] << 8) | codes[i+1];
+      if (fontMap && fontMap.has(code)) s += fontMap.get(code);
+      else s += String.fromCharCode(code);
+    }
+  } else {
+    for (let i = 0; i < codes.length; i++){
+      const code = codes[i];
+      if (fontMap && fontMap.has(code)) s += fontMap.get(code);
+      else s += String.fromCharCode(code);
+    }
+  }
+  return s;
+}
+
+async function contentToText(content, fonts, objs, bytes){
+  const src = decLatin.decode(content);
+  const out = [];
+  const stack = [];
+
+  const ID = () => ({ a:1, b:0, c:0, d:1, e:0, f:0 });
+  let ctm = ID();
+  const gstack = [];
+  let tlm = ID();
+  let leading = 0;
+
+  let curFont = null, curSize = 10;
+  let prevY = null, prevX = null, typicalAdv = 0;
+  let pendingSpace = false;
+
+  const mul = (m, n) => ({
+    a: m.a*n.a + m.b*n.c, b: m.a*n.b + m.b*n.d,
+    c: m.c*n.a + m.d*n.c, d: m.c*n.b + m.d*n.d,
+    e: m.e*n.a + m.f*n.c + n.e, f: m.e*n.b + m.f*n.d + n.f
+  });
+  const devPoint = () => ({
+    x: ctm.a*tlm.e + ctm.c*tlm.f + ctm.e,
+    y: ctm.b*tlm.e + ctm.d*tlm.f + ctm.f
+  });
+  const scaleOf = m => Math.sqrt(Math.abs(m.a*m.d - m.b*m.c)) || 1;
+  const effSize = () => Math.abs(curSize) * scaleOf(ctm) * scaleOf(tlm) || 10;
+
+  const isLatin = c => !!c && /[0-9A-Za-z]/.test(c);
+  const pushText = t => {
+    if (!t || !t.length) return;
+    if (pendingSpace && out.length){
+      const prevStr = out[out.length - 1];
+      const prevCh = prevStr[prevStr.length - 1];
+      if (isLatin(prevCh) && isLatin(t[0])) out.push(" ");
+    }
+    pendingSpace = false;
+    out.push(t);
+  };
+  const newline = () => {
+    if (out.length && out[out.length - 1] !== "\n") out.push("\n");
+    pendingSpace = false; typicalAdv = 0; prevX = null;
+  };
+
+  // 每次显示文字前，按绝对坐标决定 换行 / 空格
+  const beforeShow = () => {
+    const p = devPoint();
+    const fs = effSize();
+    if (prevY !== null && Math.abs(p.y - prevY) > fs * 0.5){
+      newline();
+    } else if (prevX !== null){
+      const gap = p.x - prevX;
+      if (typicalAdv > 0){
+        if (gap > typicalAdv * 2.5 && gap > fs * 0.6) pendingSpace = true;
+      } else if (gap > fs * 1.2) pendingSpace = true;
+      if (gap > 0 && gap < fs * 2) typicalAdv = gap;
+    }
+    prevY = p.y;
+    prevX = p.x;
+  };
+
+  let i = 0;
+  while (i < src.length){
+    const ch = src[i];
+    if (ch === "%"){ while (i < src.length && src[i] !== "\n") i++; continue; }
+
+    if (ch === "("){
+      let depth = 1, j = i + 1, buf = "";
+      while (j < src.length && depth > 0){
+        const c = src[j];
+        if (c === "\\"){ buf += c + (src[j+1] || ""); j += 2; continue; }
+        if (c === "(") depth++;
+        else if (c === ")"){ depth--; if (!depth) break; }
+        buf += c; j++;
+      }
+      stack.push({ t:"str", v: unescapePdfString(buf) });
+      i = j + 1; continue;
+    }
+    if (ch === "<" && src[i+1] !== "<"){
+      const j = src.indexOf(">", i);
+      const hex = src.slice(i+1, j).replace(/[^0-9A-Fa-f]/g, "");
+      const arr = new Uint8Array(hex.length >> 1);
+      for (let k = 0; k < arr.length; k++) arr[k] = parseInt(hex.substr(k*2, 2), 16);
+      stack.push({ t:"str", v: arr });
+      i = j + 1; continue;
+    }
+    if (ch === "["){ stack.push({ t:"[" }); i++; continue; }
+    if (ch === "]"){
+      const items = [];
+      while (stack.length && stack[stack.length-1].t !== "[") items.unshift(stack.pop());
+      if (stack.length) stack.pop();
+      stack.push({ t:"arr", v: items });
+      i++; continue;
+    }
+    if (/\s/.test(ch)){ i++; continue; }
+    if (ch === "/"){
+      let j = i + 1;
+      while (j < src.length && !/[\s()<>\[\]{}\/%]/.test(src[j])) j++;
+      stack.push({ t:"name", v: src.slice(i+1, j) });
+      i = j; continue;
+    }
+
+    let j = i;
+    while (j < src.length && !/[\s()<>\[\]{}\/%]/.test(src[j])) j++;
+    const tok = src.slice(i, j);
+    i = (j > i) ? j : i + 1;
+    if (!tok) continue;
+    if (/^[-+.\d]/.test(tok) && !isNaN(parseFloat(tok))){
+      stack.push({ t:"num", v: parseFloat(tok) });
+      continue;
+    }
+
+    const num = () => { const v = stack.pop(); return v && v.t === "num" ? v.v : 0; };
+    const decode = arr => decodeWith(arr, curFont && curFont.map, curFont ? curFont.width : 1);
+
+    switch (tok){
+      case "q": gstack.push({ ...ctm }); break;
+      case "Q": if (gstack.length) ctm = gstack.pop(); break;
+      case "cm": {
+        const f = num(), e = num(), d = num(), c = num(), b = num(), a = num();
+        ctm = mul({ a, b, c, d, e, f }, ctm);
+        break;
+      }
+      case "Tf": {
+        const size = stack.pop(), name = stack.pop();
+        curSize = size && size.t === "num" ? size.v : 10;
+        curFont = name && name.t === "name" ? (fonts.get(name.v) || null) : null;
+        break;
+      }
+      case "TL": leading = num(); break;
+      case "Tm": {
+        const f = num(), e = num(), d = num(), c = num(), b = num(), a = num();
+        tlm = { a, b, c, d, e, f };
+        break;
+      }
+      case "Td": case "TD": {
+        const ty = num(), tx = num();
+        tlm = mul({ a:1, b:0, c:0, d:1, e:tx, f:ty }, tlm);
+        if (tok === "TD") leading = -ty;
+        break;
+      }
+      case "T*": {
+        tlm = mul({ a:1, b:0, c:0, d:1, e:0, f:-leading }, tlm);
+        break;
+      }
+      case "Tj": {
+        const s2 = stack.pop();
+        if (s2 && s2.t === "str"){ beforeShow(); pushText(decode(s2.v)); }
+        break;
+      }
+      case "TJ": {
+        const a = stack.pop();
+        if (a && a.t === "arr"){
+          beforeShow();
+          for (const it of a.v){
+            if (it.t === "str") pushText(decode(it.v));
+            else if (it.t === "num" && it.v < -120) out.push(" ");
+          }
+        }
+        break;
+      }
+      case "'": case '"': {
+        stack.pop();
+        const s2 = stack.pop();
+        tlm = mul({ a:1, b:0, c:0, d:1, e:0, f:-leading }, tlm);
+        if (s2 && s2.t === "str"){ beforeShow(); pushText(decode(s2.v)); }
+        break;
+      }
+      default: break;
+    }
+    if (stack.length > 400) stack.length = 0;
+  }
+  let text = out.join("");
+  // URL 内部不该有空格（字体定位会把它们插进去）
+  text = text.split("\n").map(line =>
+    /https?:\/\/|www\./.test(line) ? line.replace(/[ \t]+/g, "") : line
+  ).join("\n");
+  return text;
+}
+
+/* ---------------- 5. 主流程 ---------------- */
+async function extractPdf(arrayBuffer){
+  const bytes = new Uint8Array(arrayBuffer);
+  const head = decLatin.decode(bytes.subarray(0, 1024));
+  if (!head.startsWith("%PDF")) throw new Error("NOT_PDF");
+  if (/\/Encrypt\b/.test(latin1(bytes.subarray(0, Math.min(bytes.length, 4096)))) ||
+      /\/Encrypt\s+\d+\s+\d+\s+R/.test(latin1(bytes))){
+    throw new Error("ENCRYPTED");
+  }
+
+  const objs = scanObjects(bytes);
+  if (!objs.size) throw new Error("NO_OBJECTS");
+
+  // 找所有页面（含 /Type /Page 且不是 /Pages）
+  const pages = [];
+  for (const o of objs.values()){
+    if (/\/Type\s*\/Page\b(?!s)/.test(o.dict)) pages.push(o);
+  }
+  pages.sort((a, b) => a.num - b.num);
+  if (!pages.length) throw new Error("NO_PAGES");
+
+  const allText = [];
+  const fontCache = new Map();
+
+  for (const page of pages){
+    // 资源 -> 字体
+    const fonts = new Map();
+    let res = page.dict;
+    const resRef = refOf(page.dict, "Resources");
+    if (resRef && objs.has(resRef)) res = objs.get(resRef).dict;
+
+    const fontBlock = /\/Font\s*<<([\s\S]*?)>>/.exec(res);
+    if (fontBlock){
+      const re = /\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g;
+      let mm;
+      while ((mm = re.exec(fontBlock[1]))){
+        const fname = mm[1], fnum = +mm[2];
+        let info = fontCache.get(fnum);
+        if (info === undefined){
+          const fo = objs.get(fnum);
+          info = { map:null, width:1 };
+          if (fo){
+            const tu = refOf(fo.dict, "ToUnicode");
+            if (tu && objs.has(tu)){
+              const cs = await getStream(objs, tu, bytes);
+              if (cs){
+                const cm = parseCMap(decLatin.decode(cs));
+                info = { map: cm.map, width: cm.width };
+              }
+            }
+            if (!info.map){
+              info.width = /\/Encoding\s*\/Identity-H/.test(fo.dict) ? 2 : 1;
+            } else if (/\/Encoding\s*\/Identity-H/.test(fo.dict)){
+              info.width = 2;
+            }
+          }
+          fontCache.set(fnum, info);
+        }
+        fonts.set(fname, info);
+      }
+    }
+
+    // 内容流
+    let contents = [];
+    const cRef = refOf(page.dict, "Contents");
+    if (cRef && objs.has(cRef)) contents = [cRef];
+    else {
+      const arr = /\/Contents\s*\[([^\]]*)\]/.exec(page.dict);
+      if (arr){
+        contents = [...arr[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(x => +x[1]);
+      }
+    }
+    for (const cn of contents){
+      const cs = await getStream(objs, cn, bytes);
+      if (cs) allText.push(await contentToText(cs, fonts, objs, bytes));
+    }
+    allText.push("\n");
+  }
+
+  // 元数据标题
+  let metaTitle = "";
+  const infoRef = (()=>{
+    const m = /\/Info\s+(\d+)\s+\d+\s+R/.exec(latin1(bytes.slice(-4096)));
+    return m ? +m[1] : null;
+  })();
+  if (infoRef && objs.has(infoRef)){
+    const t = /\/Title\s*\(([^)]*)\)/.exec(objs.get(infoRef).dict);
+    if (t){
+      const raw = unescapePdfString(t[1]);
+      metaTitle = decLatin.decode(raw).replace(/^\uFEFF/, "").trim();
+    }
+  }
+
+  return { text: allText.join(""), metaTitle };
+}
+
+/* ---------------- 6. 文本 -> 段落 ---------------- */
+function reflowToParagraphs(text){
+  const lines = text.split(/\r?\n/).map(l => l.replace(/[ \t\u00a0]+/g, " ").trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const dw = s => { let w = 0; for (const c of s) w += c.codePointAt(0) > 0x2E7F ? 2 : 1; return w; };
+  const bodyLines = lines.filter(l => /[\u3400-\u9FFF]/.test(l));
+  const maxw = Math.max(...(bodyLines.length ? bodyLines : lines).map(dw));
+
+  const paras = [];
+  let buf = "", prevLen = 0;
+  for (const l of lines){
+    const joinSpace = buf && prevLen >= 4 && l.length >= 4
+                      && /[A-Za-z0-9]$/.test(buf) && /^[A-Za-z0-9]/.test(l);
+    buf += joinSpace ? " " + l : l;
+    prevLen = l.length;
+    // 段落结束判定：以句末标点收尾，或明显短于版心宽度
+    const endsSentence = /[。！？…”』」】.!?:：]$/.test(l);
+    if (endsSentence || dw(l) < maxw - 8){ paras.push(buf); buf = ""; }
+  }
+  if (buf.trim()) paras.push(buf);
+  return paras.filter(p => p.trim());
+}
+
+global.PdfMini = { extractPdf, reflowToParagraphs, inflateZlib, inflateRaw, scanObjects };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   0. 小工具
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+let toastTimer;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),2000);
+}
+function showErr(title, detail){
+  $("errBox").innerHTML = `<div class="err"><b>${esc(title)}</b>${esc(detail||"")}</div>`;
+  setTimeout(()=>{ $("errBox").innerHTML=""; }, 9000);
+}
+async function copyText(s){
+  try{ await navigator.clipboard.writeText(s); return true; }catch(e){}
+  try{
+    const ta=document.createElement("textarea");
+    ta.value=s; ta.setAttribute("readonly","");
+    ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,s.length);
+    const ok=document.execCommand("copy"); ta.remove(); return ok;
+  }catch(e){ return false; }
+}
+
+/* ============================================================
+   1. 字数口径
+   ============================================================ */
+const HANZI_RE = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|[\u{20000}-\u{2FA1F}]/u;
+const KANA_RE  = /[\u3040-\u30FF\uAC00-\uD7AF]/u;
+
+function countAll(text){
+  const t = text || "";
+  let hanzi=0, cjk=0, punct=0, other=0;
+  for (const ch of t){
+    if (HANZI_RE.test(ch)) { hanzi++; cjk++; }
+    else if (KANA_RE.test(ch)) { cjk++; }
+    else if (/[\p{P}]/u.test(ch)) { punct++; }
+    else other++;
+  }
+  const words = t.match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g) || [];
+  const nums  = t.match(/\d+(?:[.,]\d+)*/g) || [];
+  const latinLetters = words.reduce((a,w)=>a+w.length,0);
+  const charsWithSpace = [...t].length;
+  const charsNoSpace   = [...t.replace(/\s/g,"")].length;
+
+  // ---- Word 口径 ----
+  // 全角标点也算「中文字符」（Word 的既定行为）
+  let fullwidthPunct = 0;
+  for (const ch of t){
+    if (ch.codePointAt(0) > 127 && /[\p{P}]/u.test(ch)) fullwidthPunct++;
+  }
+  // 非中文单词：字母开头的连续串（网址整体算 1）、独立的数字串各算 1
+  const nonCnTokens = (t.match(/[A-Za-z][^\s\u3000-\u9FFF]*|\d+/g) || []).length;
+  const zhongwen = hanzi + fullwidthPunct;
+
+  return {
+    wordStrict: zhongwen + nonCnTokens,          // ★ 对齐 Word「字数」
+    zhongwen, fullwidthPunct, nonCnTokens,
+    words: hanzi + words.length + nums.length,   // 汉字+英文词+数字串（不含标点）
+    hanzi,
+    hanziPunct: hanzi + punct,                    // 汉字 + 标点
+    charsNoSpace,
+    charsWithSpace,
+    latinWords: words.length,
+    latinLetters,
+    numbers: nums.length,
+    punct,
+    netChars: cjk + latinLetters + nums.reduce((a,n)=>a+n.length,0)
+  };
+}
+
+const CALIBERS = [
+  {k:"wordStrict",   name:"Word 字数",      unit:"字", desc:"中文字符 + 非中文单词（对齐 Word）"},
+  {k:"words",        name:"字数·不含标点",   unit:"字", desc:"汉字 + 英文单词 + 数字串"},
+  {k:"hanzi",        name:"汉字",           unit:"字", desc:"只数汉字"},
+  {k:"hanziPunct",   name:"含标点",         unit:"字", desc:"汉字 + 标点"},
+  {k:"charsNoSpace", name:"字符·不计空格",  unit:"字符", desc:"含英文、标点、数字"},
+  {k:"charsWithSpace",name:"字符·计空格",   unit:"字符", desc:"含空格与换行"},
+  {k:"latinWords",   name:"英文单词",       unit:"词", desc:"连续字母算 1 个"},
+  {k:"zhongwen",     name:"中文字符",       unit:"字", desc:"汉字 + 全角标点"}
+];
+
+/* ============================================================
+   2. 解析 Markdown -> 块
+   ============================================================ */
+const RE_FENCE = /^[ \t]*(`{3,}|~{3,})/;
+
+function stripInlineMd(s){
+  s = s.replace(/`([^`\n]+)`/g,"$1");
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g,"$1");
+  s = s.replace(/\[([^\]]*)\]\([^)]*\)/g,"$1");
+  s = s.replace(/<\/?[A-Za-z][^>]*>/g,"");
+  s = s.replace(/(\*\*\*|\*\*|\*|___|__|~~)/g,"");
+  s = s.replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*/,"");
+  s = s.replace(/^[ \t]*[-*+][ \t]+/,"");
+  s = s.replace(/^[ \t]*\d{1,9}[.)][ \t]+/,"");
+  s = s.replace(/^[ \t]{0,3}>[ \t]?/,"");
+  return s.trim();
+}
+
+function parseMarkdown(src){
+  let text = src.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n");
+  const blocks = [];
+  let title = null, titleSrc = null;
+
+  // front matter
+  const fm = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*\n/.exec(text);
+  if (fm){
+    const m = /^title[ \t]*:[ \t]*(.+)$/im.exec(fm[1]);
+    if (m){ title = m[1].trim().replace(/^["']|["']$/g,""); titleSrc = "front matter"; }
+    text = text.slice(fm[0].length);
+  }
+
+  const lines = text.split("\n");
+  let i = 0;
+  const push = (type, raw, display) => {
+    const t = (display !== undefined ? display : stripInlineMd(raw)).trim();
+    if (!t && type !== "code") return;
+    blocks.push({ type, raw, text: t });
+  };
+
+  while (i < lines.length){
+    const ln = lines[i];
+
+    // 围栏代码块 —— 整块当成一个块
+    const fm2 = RE_FENCE.exec(ln);
+    if (fm2){
+      const fence = fm2[1][0];
+      const buf = [];
+      i++;
+      while (i < lines.length && !(new RegExp("^[ \\t]*"+fence+"{3,}").test(lines[i]))){
+        buf.push(lines[i]); i++;
+      }
+      i++;
+      blocks.push({ type:"code", raw:buf.join("\n"), text:buf.join("\n") });
+      continue;
+    }
+
+    if (!ln.trim()){ i++; continue; }
+
+    // 标题
+    let m = /^[ \t]{0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*$/.exec(ln);
+    if (m){
+      const lv = m[1].length;
+      const t = stripInlineMd(m[2]);
+      if (!title && lv === 1){ title = t; titleSrc = "首个标题"; }
+      blocks.push({ type:"h"+lv, raw:ln, text:t });
+      i++; continue;
+    }
+
+    // 分隔线
+    if (/^[ \t]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(ln)){ i++; continue; }
+
+    // 表格
+    if (ln.includes("|") && /^[ \t]{0,3}\|?[ \t:|-]*-[ \t:|-]*\|/.test(lines[i+1] || "")){
+      i += 2;
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()){
+        const cells = lines[i].trim().replace(/^\|/,"").replace(/\|$/,"").split("|")
+          .map(c => stripInlineMd(c));
+        blocks.push({ type:"tr", raw:lines[i], text:cells.filter(Boolean).join(" · ") });
+        i++;
+      }
+      continue;
+    }
+
+    // 引用
+    if (/^[ \t]{0,3}>/.test(ln)){
+      const buf = [];
+      while (i < lines.length && /^[ \t]{0,3}>/.test(lines[i])){
+        buf.push(lines[i].replace(/^[ \t]{0,3}>[ \t]?/,"")); i++;
+      }
+      const joined = buf.join(" ");
+      blocks.push({ type:"quote", raw:joined, text:stripInlineMd(joined) });
+      continue;
+    }
+
+    // 列表项
+    if (/^[ \t]*([-*+]|\d{1,9}[.)])[ \t]+/.test(ln)){
+      blocks.push({ type:"li", raw:ln, text:stripInlineMd(ln) });
+      i++; continue;
+    }
+
+    // 段落：连续非空、非特殊行
+    const buf = [ln]; i++;
+    while (i < lines.length && lines[i].trim()
+           && !/^[ \t]{0,3}(#{1,6}[ \t]|>|[-*+][ \t]|\d{1,9}[.)][ \t]|(`{3,}|~{3,}))/.test(lines[i])
+           && !lines[i].includes("|")){
+      buf.push(lines[i]); i++;
+    }
+    const joined = buf.map(s=>s.trim()).join(" ");
+    blocks.push({ type:"p", raw:buf.join("\n"), text:stripInlineMd(joined) });
+  }
+
+  return { blocks, title, titleSrc, kind:"md" };
+}
+
+/* ============================================================
+   3. 解析 DOCX -> 块（自己解 zip，不依赖任何库）
+   ============================================================ */
+async function zipEntries(buf){
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  // 找 EOCD（End of Central Directory）
+  let eocd = -1;
+  const min = Math.max(0, buf.byteLength - 66000);
+  for (let p = buf.byteLength - 22; p >= min; p--){
+    if (dv.getUint32(p, true) === 0x06054b50){ eocd = p; break; }
+  }
+  if (eocd < 0) throw new Error("NOT_ZIP");
+  const count = dv.getUint16(eocd + 10, true);
+  const cdOffset = dv.getUint32(eocd + 16, true);
+  const out = {};
+  let off = cdOffset;
+  const dec = new TextDecoder("utf-8");
+  for (let n = 0; n < count; n++){
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method   = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen  = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen   = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = dec.decode(u8.subarray(off + 46, off + 46 + nameLen));
+    out[name] = { method, compSize, localOff };
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+
+async function zipRead(buf, entry){
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  const nameLen  = dv.getUint16(entry.localOff + 26, true);
+  const extraLen = dv.getUint16(entry.localOff + 28, true);
+  const start = entry.localOff + 30 + nameLen + extraLen;
+  const data = u8.subarray(start, start + entry.compSize);
+  if (entry.method === 0) return new TextDecoder("utf-8").decode(data);
+  if (entry.method === 8){
+    if (typeof DecompressionStream === "undefined"){
+      throw new Error("NO_DEFLATE");
+    }
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const ab = await new Response(stream).arrayBuffer();
+    return new TextDecoder("utf-8").decode(new Uint8Array(ab));
+  }
+  throw new Error("BAD_METHOD_" + entry.method);
+}
+
+function wText(el){
+  // 递归取 w:t 文本，跳过删除修订 / 域代码
+  let s = "";
+  const walk = node => {
+    for (const c of node.childNodes){
+      const ln = c.localName;
+      if (!ln) continue;
+      if (ln === "del" || ln === "instrText" || ln === "delText" || ln === "pPr" || ln === "rPr") continue;
+      if (ln === "t") { s += c.textContent; continue; }
+      if (ln === "tab") { s += "\t"; continue; }
+      if (ln === "br" || ln === "cr") { s += "\n"; continue; }
+      if (ln === "noBreakHyphen") { s += "-"; continue; }
+      walk(c);
+    }
+  };
+  walk(el);
+  return s;
+}
+
+function headingLevelOf(p){
+  const pPr = Array.from(p.children).find(c => c.localName === "pPr");
+  if (!pPr) return 0;
+  const ps = Array.from(pPr.children).find(c => c.localName === "pStyle");
+  let val = ps ? (ps.getAttribute("w:val") || ps.getAttributeNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main","val") || "") : "";
+  if (!val) return 0;
+  if (/title|标题$/i.test(val)) return 1;
+  const m = /(?:heading|标题)\s*([1-6])/i.exec(val) || /^([1-6])$/.exec(val);
+  return m ? +m[1] : 0;
+}
+
+function isListItem(p){
+  const pPr = Array.from(p.children).find(c => c.localName === "pPr");
+  if (!pPr) return false;
+  if (Array.from(pPr.children).some(c => c.localName === "numPr")) return true;
+  const ps = Array.from(pPr.children).find(c => c.localName === "pStyle");
+  const val = ps ? (ps.getAttribute("w:val") || "") : "";
+  return /list|listparagraph|列表/i.test(val);
+}
+
+function parseDocXml(xml){
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const perr = doc.querySelector("parsererror");
+  if (perr) throw new Error("XML_PARSE");
+  const body = doc.documentElement.querySelector("body")
+            || Array.from(doc.documentElement.children).find(c => c.localName === "body");
+  if (!body) throw new Error("NO_BODY");
+
+  const blocks = [];
+  let titleGuess = null;
+
+  const handleP = (p) => {
+    const txt = wText(p).replace(/\u3000/g," ").replace(/[ \t]+/g," ").replace(/\s*\n\s*/g," ").trim();
+    if (!txt) return;
+    const lv = headingLevelOf(p);
+    if (lv){ blocks.push({ type:"h"+lv, raw:txt, text:txt }); if (!titleGuess) titleGuess = txt; return; }
+    if (isListItem(p)){ blocks.push({ type:"li", raw:txt, text:txt }); return; }
+    blocks.push({ type:"p", raw:txt, text:txt });
+  };
+
+  const handleTbl = (tbl) => {
+    for (const tr of Array.from(tbl.children).filter(c => c.localName === "tr")){
+      const cells = Array.from(tr.children)
+        .filter(c => c.localName === "tc")
+        .map(tc => wText(tc).replace(/\s+/g," ").trim())
+        .filter(Boolean);
+      if (cells.length){
+        blocks.push({ type:"tr", raw:cells.join(" | "), text:cells.join(" · ") });
+      }
+    }
+  };
+
+  const walkBody = (node) => {
+    for (const c of node.children){
+      const ln = c.localName;
+      if (ln === "p") handleP(c);
+      else if (ln === "tbl") handleTbl(c);
+      else if (ln === "sdt"){
+        const content = Array.from(c.children).find(x => x.localName === "sdtContent");
+        if (content) walkBody(content);
+      }
+    }
+  };
+  walkBody(body);
+  return { blocks, titleGuess };
+}
+
+async function parseDocx(buf){
+  const head = new Uint8Array(buf.slice(0, 8));
+  if (head[0]===0xD0 && head[1]===0xCF && head[2]===0x11 && head[3]===0xE0){
+    throw new Error("OLD_DOC");
+  }
+  const entries = await zipEntries(buf);
+  if (!entries["word/document.xml"]){
+    if (entries["content.xml"]) throw new Error("ODF");
+    throw new Error("NO_DOCUMENT");
+  }
+  const xml = await zipRead(buf, entries["word/document.xml"]);
+  const { blocks, titleGuess } = parseDocXml(xml);
+
+  let metaTitle = null;
+  if (entries["docProps/core.xml"]){
+    try{
+      const core = await zipRead(buf, entries["docProps/core.xml"]);
+      const d = new DOMParser().parseFromString(core, "application/xml");
+      const t = d.getElementsByTagNameNS("*","title")[0];
+      if (t && t.textContent.trim()) metaTitle = t.textContent.trim();
+    }catch(e){}
+  }
+  return { blocks, title: metaTitle, titleGuess, kind:"docx" };
+}
+
+/* ============================================================
+   4. 应用状态
+   ============================================================ */
+const S = {
+  blocks: [],
+  title: "",
+  titleFrom: "",
+  kind: "",
+  fileName: "",
+  caliber: "wordStrict",
+  filter: "",
+  cutAt: -1,
+  titleCands: [],
+  titleIdx: 0,
+  hasLabel: false,
+  stripLabel: false
+};
+
+/* 截止标记：命中后，其后所有块默认不计入 */
+const CUT_PATTERNS = [
+  // 【以下不翻译】【以下不译】【以下内容不翻译】【以下部分不再译】【[以下不翻译]】
+  /[【\[（(〔]\s*以下[^\n]{0,10}?不\s*(?:再|需|必|用|作)?\s*(?:翻译|译)[^\n]{0,6}?[】\]）)〕]/,
+  // 无括号：以下不翻译 / 以下内容不译 / 以下部分均不再翻译
+  /^[ \t\-—=*·]*以下(?:的)?(?:内容|部分|文字|英文|正文|段落)?(?:均|都|全|一律)?不\s*(?:再|需|必|用|作)?\s*(?:翻译|译)/m,
+  // 【以下不翻译】
+  /^[ \t\-—=*·]*[【\[（(〔]\s*以下[^\n]{0,12}?[】\]）)〕]\s*$/m,
+  // （完）（全文完）【完】
+  /[【\[（(〔]\s*(?:全?文)?\s*完\s*[】\]）)〕]/,
+  // 全文完 / 本文完 / 完 / END / THE END
+  /^[ \t\-—=*·#]*\s*(?:全文完|本文完|完|END|THE END)\s*[\-—=*·]*\s*$/im
+];
+
+function detectCut(blocks){
+  for (let i = 0; i < blocks.length; i++){
+    const t = blocks[i].text;
+    if (CUT_PATTERNS.some(re => re.test(t))) return i;
+  }
+  return -1;
+}
+
+/* 文件名解析：把「260505-3丨标题」「20261113-01 标题」这类前缀剥掉，只留文字标题 */
+const NAME_SEP = "[\\s\\-_.、．,，:：丨|｜/\\\\#№~·•]";
+
+function parseFileName(name){
+  const base = String(name || "").replace(/\.[^.]+$/, "").trim();
+  let date = "", seq = "", rest = base;
+
+  const p2 = n => String(n).padStart(2, "0");
+  const okMD = (mm, dd) => (+mm >= 1 && +mm <= 12 && +dd >= 1 && +dd <= 31);
+  const sepAfter = `(?=${NAME_SEP}|$)`;
+  const notDigit = "(?![0-9])";
+
+  // ① 2026-05-05 / 2026.5.5 / 2026年5月5日
+  let m = new RegExp(`^(\\d{4})[\\-_.年/](\\d{1,2})[\\-_.月/](\\d{1,2})\\s*日?`).exec(rest);
+  if (m && okMD(m[2], m[3])){
+    date = m[1] + p2(m[2]) + p2(m[3]);
+    rest = rest.slice(m[0].length);
+  } else {
+    // ② 8 位 YYYYMMDD
+    m = new RegExp(`^(\\d{4})(\\d{2})(\\d{2})${notDigit}`).exec(rest);
+    if (m && okMD(m[2], m[3])){
+      date = m[0].slice(0, 8);
+      rest = rest.slice(8);
+    } else {
+      // ③ 6 位 YYMMDD（如 260505）
+      m = new RegExp(`^(\\d{2})(\\d{2})(\\d{2})${notDigit}`).exec(rest);
+      if (m && okMD(m[2], m[3])){
+        const yy = +m[1];
+        date = (yy <= 60 ? 2000 + yy : 1900 + yy) + m[2] + m[3];
+        rest = rest.slice(6);
+      } else {
+        // ④ 4 位 MMDD（如 1112），必须后接分隔符，避免误吃 "1230个日夜"
+        m = new RegExp(`^(\\d{2})(\\d{2})${sepAfter}`).exec(rest);
+        if (m && okMD(m[1], m[2])){
+          date = m[1] + m[2];
+          rest = rest.slice(4);
+        }
+      }
+    }
+  }
+
+  // 序号：-3 / _01 / .2 / 丨3 / 空格3
+  if (date){
+    m = new RegExp(`^${NAME_SEP}*(\\d{1,3})${sepAfter}`).exec(rest);
+    if (m){
+      seq = m[1];
+      rest = rest.slice(m[0].length);
+    }
+  } else {
+    // 没日期时也允许「序号 + 分隔符」开头（如 "03-标题"）
+    m = new RegExp(`^${NAME_SEP}*(\\d{1,3})${sepAfter}`).exec(rest);
+    if (m && m[0].trim().length > 0 && m[1].length <= 3){
+      seq = m[1];
+      rest = rest.slice(m[0].length);
+    }
+  }
+
+  // 剥掉所有开头的分隔符（丨 | ｜ - _ . 、 ： 等），再清尾部的 (1) / 副本
+  rest = rest
+    .replace(new RegExp(`^${NAME_SEP}+`), "")
+    .replace(/[\s\-_]*[\(（]\s*\d{1,2}\s*[\)）]\s*$/, "")
+    .replace(/[\s\-_]*[-—]\s*副本\s*$/, "")
+    .replace(/[\s\-_]*副本\s*$/, "")
+    .replace(/[\s\-_]+$/, "")
+    .trim();
+
+  return { date, seq, title: rest || base, base };
+}
+
+function tidyTitle(t){
+  return String(t || "")
+    .replace(/^\s*(?:标\s*题|题\s*目|title)\s*[:：]\s*/i, "")
+    .replace(/^[#\s]+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/* ============ 排版标记：不算正文 ============ */
+// 1) 标题类：可以是「（标题）」「【标题】」「[标题]」「〈标题〉」「「标题」」，
+//    也可以是「标题：」「题目:」「Title:」；括号后允许再跟一个冒号/顿号
+const TITLE_LABEL_RE = new RegExp(
+  "^[\\s\\u3000]*(" +
+    "[(（\\[【〔〈「『［〖]\\s*(?:大|主|副|小|总)?\\s*(?:标\\s*题|题\\s*目|主\\s*题)" +
+      "\\s*\\d{0,2}\\s*[)）\\]】〕〉」』］〗]\\s*[:：、.．]?" +
+    "|(?:大|主|副|小|总)?\\s*(?:标\\s*题|题\\s*目)\\s*[:：]" +
+    "|title\\s*[:：]" +
+  ")\\s*", "i");
+
+// 2) 分段标记：只认带括号的形式，绝不会误伤正文
+const SECTION_LABEL_RE = new RegExp(
+  "^[\\s\\u3000]*[（(\\[【〔〈「『［〖]\\s*(?:正\\s*文|导\\s*语|摘\\s*要|编\\s*者\\s*按|引\\s*言|全\\s*文)" +
+  "\\s*\\d{0,2}\\s*[)）\\]】〕〉」』］〗]\\s*[:：、.．]?\\s*", "i");
+
+const LABEL_RE = {
+  test: t => TITLE_LABEL_RE.test(t) || SECTION_LABEL_RE.test(t),
+  strip: t => t.replace(TITLE_LABEL_RE, "").replace(SECTION_LABEL_RE, ""),
+  // 命中的标签原文（用于提示，如「（标题）」）
+  match: t => {
+    const m = TITLE_LABEL_RE.exec(t) || SECTION_LABEL_RE.exec(t);
+    return m ? m[0].trim() : "";
+  }
+};
+
+// 括号组里带标题类字眼的兜底（含「（标题1）」「〖题目〗」之类）
+const LOOSE_LABEL_RE = new RegExp(
+  "^[\\s\\u3000]*[（(\\[【〔〈「『［〖]\\s*[^）)\\]】〕〉」』］〗]{0,8}?" +
+  "(?:标\\s*题|题\\s*目|主\\s*题|正\\s*文|导\\s*语|摘\\s*要|编\\s*者\\s*按|引\\s*言|全\\s*文)" +
+  "\\s*\\d{0,2}\\s*[）)\\]】〕〉」』］〗]\\s*[:：、.．]?\\s*");
+
+/**
+ * 标题清洗：保证任何来源的候选标题都不会带着「（标题）」「【正文】」这类标记。
+ * 反复剥（可能叠了「（标题）标题：xxx」），最后再用宽松规则兜一次底。
+ */
+function cleanTitle(t){
+  let s = String(t == null ? "" : t).replace(/[\s\u3000]+/g, " ").trim();
+  for (let i = 0; i < 4; i++){
+    const n = s.replace(TITLE_LABEL_RE, "").replace(SECTION_LABEL_RE, "").trim();
+    if (n === s) break;
+    s = n;
+  }
+  // 开头仍是「短括号 + 标题类字样」→ 丢掉（防止正则没覆盖到的写法）
+  for (let i = 0; i < 2; i++){
+    const n = s.replace(LOOSE_LABEL_RE, "").trim();
+    if (n === s) break;
+    s = n;
+  }
+  // 结尾挂着的标记（如「…蓝海（标题）」）
+  s = s.replace(/[\s\u3000]*[（(\[【〔〈「『［〖]\s*(?:大|主|副|小|总)?\s*(?:标\s*题|题\s*目|主\s*题|正\s*文|导\s*语|摘\s*要)\s*\d{0,2}\s*[)）\]】〕〉」』］〗]\s*$/g, "");
+  return s.replace(/[\s\u3000]+/g, " ").replace(/^[*#>\-\s]+/, "").trim();
+}
+
+const TYPE_LABEL = { p:"正文", li:"列表", tr:"表格", code:"代码", quote:"引用",
+                     h1:"H1", h2:"H2", h3:"H3", h4:"H4", h5:"H5", h6:"H6" };
+const TYPE_GROUP = t => t[0]==="h" ? "标题" : (TYPE_LABEL[t] || t);
+
+/* ============================================================
+   5. 渲染
+   ============================================================ */
+const EXTRA_KEYS = ["netChars","punct","numbers","latinLetters","cjk","zhongwen","fullwidthPunct","nonCnTokens"];
+
+function totals(){
+  const sel = {}, all = {};
+  for (const c of CALIBERS) { sel[c.k]=0; all[c.k]=0; }
+  for (const k of EXTRA_KEYS) { sel[k]=0; all[k]=0; }
+  const isPara = t => t==="p"||t==="li"||t==="tr"||t==="quote";
+  let nSel=0, nAll=S.blocks.length, parasSel=0, parasAll=0;
+  for (const b of S.blocks){
+    for (const c of CALIBERS){ all[c.k] += b.s[c.k]; }
+    if (isPara(b.type)) parasAll++;
+    if (b.selected){
+      nSel++;
+      if (isPara(b.type)) parasSel++;
+      for (const c of CALIBERS){ sel[c.k] += b.s[c.k]; }
+    }
+  }
+  for (const k of EXTRA_KEYS){
+    sel[k]=0; all[k]=0;
+    for (const b of S.blocks){ all[k]+=b.s[k]; if (b.selected) sel[k]+=b.s[k]; }
+  }
+  return { sel, all, nSel, nAll, parasSel, parasAll };
+}
+
+const KIND_LABEL = { docx:"Word 文档", md:"Markdown", pdf:"PDF" };
+
+function buildTitleCandidates(doc, fileName){
+  const list = [];
+  const add = (t, src) => {
+    t = cleanTitle(tidyTitle(t));
+    if (!t || t.length > 160) return;
+    if (list.some(x => x.t === t)) return;
+    list.push({ t, src });
+  };
+  const np = parseFileName(fileName);
+
+  // 优先级：文档属性 > 首个标题 > 文件名（去日期序号）> 首段像标题的行
+  const first = doc.blocks[0];
+
+  if (doc.title) add(doc.title, doc.titleSrc || (doc.kind === "docx" ? "Word 属性" : (doc.kind === "pdf" ? "PDF 属性" : "front matter")));
+
+  // 明确带标题标记的首行 —— 最强的标题信号
+  // 支持「（标题）xxx」「【标题】xxx」「标题：xxx」「Title: xxx」
+  if (first && LABEL_RE.test(first.text)){
+    const rest = cleanTitle(first.text);
+    if (rest && rest !== cleanTitle("") && rest !== first.text) add(rest, "首行" + LABEL_RE.match(first.text));
+  }
+
+  if (doc.titleGuess) add(doc.titleGuess, "文中标题");
+
+  if (np.title && np.title !== np.base) add(np.title, "文件名解析");
+  else if (np.base) add(np.base, "文件名");
+
+  if (first && !TITLE_LABEL_RE.test(first.text)){
+    const t = first.text;
+    if (t.length <= 80 && !/[。；;]$/.test(t)) add(t, "首段");
+  }
+  if (!list.length) list.push({ t: cleanTitle(np.base) || "未命名文档", src: "默认" });
+
+  // 记下每个候选的排序值：越长越靠前，等长时按可信度（原顺序）
+  list.forEach((c, i) => { c.rank = i; c.len = [...c.t].length; });
+  const best = list.slice().sort((a, b) => (b.len - a.len) || (a.rank - b.rank))[0];
+  list.defaultIdx = list.indexOf(best);
+  list.maxLen = best.len;
+  return list;
+}
+
+function renderTitle(){
+  const cands = S.titleCands || [];
+  if (!cands.length) return;
+  if (S.titleIdx >= cands.length) S.titleIdx = 0;
+  const c = cands[S.titleIdx];
+  S.title = c.t;
+  S.titleFrom = c.src;
+  $("docTitle").textContent = c.t;
+  $("titleSrc").textContent = c.src;
+  const sel = $("titlePick");
+  if (cands.length > 1){
+    sel.style.display = "block";
+    sel.innerHTML = cands.map((x,i) =>
+      `<option value="${i}"${i===S.titleIdx?" selected":""}>${x.len === cands.maxLen ? "★最长 " : ""}来源：${esc(x.src)} — ${esc(x.t.slice(0,40))}</option>`).join("");
+  } else {
+    sel.style.display = "none";
+  }
+}
+
+function countTextOf(b){
+  return S.stripLabel ? LABEL_RE.strip(b.text) : b.text;
+}
+function recountAll(){
+  for (const b of S.blocks) b.s = countAll(countTextOf(b));
+  renderStripBtn();
+}
+function renderStripBtn(){
+  const btn = $("stripBtn");
+  if (!btn) return;
+  if (!S.hasLabel){ btn.style.display = "none"; return; }
+  btn.style.display = "";
+  let delta = 0, label = "";
+  for (const b of S.blocks){
+    if (!LABEL_RE.test(b.text)) continue;
+    if (!label) label = LABEL_RE.match(b.text);
+    delta += countAll(b.text).wordStrict - countAll(LABEL_RE.strip(b.text)).wordStrict;
+  }
+  btn.className = "btn sm" + (S.stripLabel ? " on" : "");
+  btn.textContent = (S.stripLabel ? "✓ " : "") + `忽略「${label}」−${delta}`;
+}
+
+function renderCutBar(){
+  const bar = $("cutBar");
+  if (!bar) return;
+  if (S.cutAt < 0){ bar.style.display = "none"; return; }
+  const n = S.blocks.length - S.cutAt;
+  const lbl = S.blocks[S.cutAt].text.slice(0, 20);
+  bar.style.display = "flex";
+  bar.innerHTML =
+    `<span class="cutico">✂️</span>
+     <span class="cuttxt">已在第 <b>${S.cutAt+1}</b> 块「${esc(lbl)}」处截断，
+       其后 <b>${n}</b> 块不计入</span>
+     <button class="cutbtn" id="cutUndo">恢复全部</button>`;
+  $("cutUndo").onclick = ()=>{
+    S.blocks.forEach(b=>{ b.selected = true; b.cutBy = null; });
+    S.cutAt = -1;
+    renderCutBar(); renderBlocks(false); renderTypeChips(); renderMetrics(); renderSticky();
+    toast("已恢复全部内容");
+  };
+}
+
+function renderMetrics(){
+  const { sel, all, nSel, nAll } = totals();
+  const cal = CALIBERS.find(c=>c.k===S.caliber) || CALIBERS[0];
+  const v = sel[cal.k], t = all[cal.k];
+  const pct = t ? Math.round(v/t*100) : 0;
+
+  $("heroVal").textContent = v.toLocaleString();
+  $("heroUnit").textContent = cal.unit;
+  $("heroCap").textContent = cal.name + "（" + cal.desc + "）";
+  $("barFill").style.width = pct + "%";
+  $("heroSub").textContent = `全文 ${t.toLocaleString()} ${cal.unit} · 已选占 ${pct}%`;
+
+  $("metricGrid").innerHTML = CALIBERS.map(c=>`
+    <div class="mcard${c.k===S.caliber?" on":""}" data-k="${c.k}">
+      <div class="mn"><span class="dot"></span>${c.name}<span style="margin-left:auto;font-family:var(--mono);font-size:10px;opacity:.7">${all[c.k].toLocaleString()}</span></div>
+      <div class="mv">${sel[c.k].toLocaleString()}</div>
+      <div class="md">${c.desc}</div>
+    </div>`).join("");
+
+  $("metricGrid").querySelectorAll(".mcard").forEach(el=>{
+    el.onclick = ()=>{ S.caliber = el.dataset.k; renderMetrics(); renderBlocks(false); renderSticky(); };
+  });
+
+  const readMin = (sel.hanzi/400 + sel.latinWords/200);
+  $("minorLine").innerHTML =
+    `<span>中文字符 <b>${sel.zhongwen.toLocaleString()}</b></span>` +
+    `<span>非中文词 <b>${sel.nonCnTokens.toLocaleString()}</b></span>` +
+    `<span>净字符 <b>${sel.netChars.toLocaleString()}</b></span>` +
+    `<span>标点 <b>${sel.punct.toLocaleString()}</b></span>` +
+    `<span>数字 <b>${sel.numbers.toLocaleString()}</b></span>` +
+    `<span>块 <b>${nSel}/${nAll}</b></span>` +
+    `<span>约读 <b>${readMin<1?"<1":Math.round(readMin)}</b> 分钟</span>` +
+    `<button id="copyReport">复制统计报告</button>`;
+
+  const rp = $("copyReport");
+  if (rp) rp.onclick = copyReport;
+}
+
+function renderSticky(){
+  const { sel, nSel, nAll } = totals();
+  const cal = CALIBERS.find(c=>c.k===S.caliber) || CALIBERS[0];
+  $("sVal").innerHTML = `${sel[cal.k].toLocaleString()}<span>${cal.unit}</span>`;
+  $("sMeta").textContent = `已选 ${nSel} / ${nAll} 块 · ${cal.name}`;
+}
+
+function renderTypeChips(){
+  const stat = new Map();       // group -> {n, sel}
+  for (const b of S.blocks){
+    const g = TYPE_GROUP(b.type);
+    const o = stat.get(g) || { n:0, sel:0 };
+    o.n++; if (b.selected) o.sel++;
+    stat.set(g, o);
+  }
+  $("typeChips").innerHTML = [...stat].map(([g,o])=>{
+    const all = o.sel === o.n && o.n > 0;
+    const some = o.sel > 0 && !all;
+    return `<button class="tchip${all?" on":""}${some?" part":""}" data-g="${esc(g)}"
+      title="点一下：全选/全不选这类块">${esc(g)} ${o.sel}/${o.n}</button>`;
+  }).join("");
+  $("typeChips").querySelectorAll(".tchip").forEach(el=>{
+    el.onclick = ()=>{
+      const g = el.dataset.g;
+      const group = S.blocks.filter(b=>TYPE_GROUP(b.type)===g);
+      const allOn = group.every(b=>b.selected);
+      group.forEach(b=> b.selected = !allOn);
+      renderTypeChips(); renderBlocks(false); renderMetrics(); renderSticky();
+      toast(allOn ? `已取消全部「${g}」` : `已选中全部「${g}」`);
+    };
+  });
+}
+
+let blockEls = [];
+function renderBlocks(force){
+  if (force || !blockEls.length) buildBlocks();
+  blockEls.forEach(({el, b})=>{
+    el.classList.toggle("off", !b.selected);
+    el.classList.toggle("hide", !matchesFilter(b));
+    const n = el.querySelector(".bnum");
+    if (n) n.textContent = b.s[S.caliber].toLocaleString();
+  });
+}
+
+function matchesFilter(b){
+  if (!S.filter) return true;
+  return b.text.toLowerCase().includes(S.filter.toLowerCase());
+}
+
+function buildBlocks(){
+  const list = $("blockList");
+  list.innerHTML = "";
+  blockEls = [];
+  S.blocks.forEach((b, i)=>{
+    const el = document.createElement("div");
+    el.className = "blk" + (b.selected ? "" : " off");
+    const tagCls = b.type[0]==="h" ? "h" : (b.type==="code" ? "code" : (b.type==="tr" ? "tbl" : ""));
+    el.innerHTML =
+      `<div class="cb"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+       <div class="bmain">
+         <div class="bmeta">
+           <span class="btag ${tagCls}">${esc(TYPE_LABEL[b.type] || b.type)}</span>
+           <span class="bidx">#${i+1}</span>
+           ${b.cutBy ? '<span class="btag cut">已截断</span>' : ''}
+         </div>
+         <div class="btxt">${esc(b.text)}</div>
+       </div>
+       <div class="bnum">0</div>`;
+    if (b.text.length > 110){
+      const more = document.createElement("button");
+      more.className = "more"; more.textContent = "展开全文";
+      more.onclick = e=>{
+        e.stopPropagation();
+        el.classList.toggle("open");
+        more.textContent = el.classList.contains("open") ? "收起" : "展开全文";
+      };
+      el.querySelector(".bmain").appendChild(more);
+    }
+    el.onclick = ()=>{
+      b.selected = !b.selected;
+      renderBlocks(false); renderMetrics(); renderSticky();
+      if (navigator.vibrate) navigator.vibrate(8);
+    };
+    list.appendChild(el);
+    blockEls.push({ el, b });
+  });
+  renderBlocks(false);
+}
+
+/* ============================================================
+   6. 载入文档
+   ============================================================ */
+function finishLoad(doc, fileName){
+  if (doc.kind === "pdf"){
+    const total = doc.blocks.reduce((a, b) => a + b.text.length, 0);
+    if (total < 30){
+      showErr("这个 PDF 几乎没有文字", "大概率是扫描件 / 图片型 PDF，没有文字层。需要先 OCR 再统计。");
+    }
+  }
+  if (!doc.blocks.length){
+    showErr("这个文件里没解析出内容", "如果是扫描件或图文混排的 Word，正文可能是图片，没有可提取的文字。");
+    return;
+  }
+  S.blocks = doc.blocks;
+  S.kind = doc.kind;
+  S.fileName = fileName || "";
+  S.filter = "";
+  $("filterInput").value = "";
+
+  for (const b of S.blocks){
+    b.selected = true;                       // ★ 默认全选
+    b.cutBy = null;
+  }
+
+  S.hasLabel = S.blocks.some(b => LABEL_RE.test(b.text));
+  S.stripLabel = S.hasLabel;                  // 有「标题：」前缀就默认不计入
+  recountAll();
+
+  // 自动识别截止标记，其后全部取消勾选
+  S.cutAt = detectCut(S.blocks);
+  if (S.cutAt >= 0){
+    const label = S.blocks[S.cutAt].text.slice(0, 24);
+    for (let i = S.cutAt; i < S.blocks.length; i++){
+      S.blocks[i].selected = false;
+      S.blocks[i].cutBy = label;
+    }
+  }
+
+  S.titleCands = buildTitleCandidates(doc, fileName);
+  S.titleIdx = S.titleCands.defaultIdx || 0;
+
+  $("drop").style.display = "none";
+  $("reopenBtn").style.display = "grid";
+  $("titleCard").style.display = "flex";
+  $("metricSection").style.display = "block";
+  $("tools").style.display = "block";
+  $("sticky").style.display = "flex";
+  renderCutBar();
+  renderTitle();
+  $("actRow").style.display = "grid";
+
+  buildBlocks();
+  renderTypeChips();
+  renderMetrics();
+  renderSticky();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function loadFile(file){
+  const name = file.name || "未命名";
+  const lower = name.toLowerCase();
+  try{
+    if (lower.endsWith(".docx")){
+      const buf = await file.arrayBuffer();
+      const doc = await parseDocx(buf);
+      finishLoad(doc, name);
+    } else if (lower.endsWith(".pdf")){
+      const buf = await file.arrayBuffer();
+      const { text, metaTitle } = await PdfMini.extractPdf(buf);
+      const paras = PdfMini.reflowToParagraphs(text);
+      const blocks = paras.map(p => ({ type:"p", raw:p, text:p }));
+      finishLoad({ blocks, title: metaTitle || null, titleGuess: null, kind:"pdf" }, name);
+    } else if (lower.endsWith(".doc")){
+      showErr("这是旧版 .doc 格式", "老 .doc 是二进制格式（OLE2），浏览器里读不了。请用 Word / WPS 打开 → 另存为 → 选 .docx，再导入这里；或者用 wxmd.py（Python 端可以调 antiword / LibreOffice 转换）。");
+    } else {
+      const txt = await file.text();
+      finishLoad(parseMarkdown(txt), name);
+    }
+  }catch(e){
+    const map = {
+      OLD_DOC: ["这是旧版 .doc 格式", "请先用 Word / WPS 另存为 .docx 再导入。"],
+      ODF: ["这是 OpenDocument（.odt）格式", "请用 LibreOffice / WPS 另存为 .docx。"],
+      NOT_ZIP: ["文件不是有效的 .docx", "可能已损坏，或者扩展名是 .docx 但内容不是（比如改了后缀的 .doc）。"],
+      NO_DOCUMENT: [".docx 里缺少正文", "这不是标准的 Word 文档，或者文件被加密了。"],
+      NO_DEFLATE: ["当前浏览器太旧", "解压需要 DecompressionStream，请用 Chrome 103+ / Edge / Firefox 113+ / Safari 16.4+。"],
+      XML_PARSE: ["文档结构损坏", "无法解析 word/document.xml。"],
+      NO_BODY: ["找不到文档正文", "可能是模板或非标准生成的 docx。"],
+      NOT_PDF: ["不是有效的 PDF", "文件头不是 %PDF，可能已损坏或被改过扩展名。"],
+      ENCRYPTED: ["这个 PDF 被加密了", "带打开密码或权限限制的 PDF 无法提取文字。请先用阅读器另存一份无密码版本。"],
+      NO_OBJECTS: ["PDF 结构无法解析", "可能是很少见的生成器，或者文件不完整。"],
+      NO_PAGES: ["PDF 里没有页面", "文件可能已损坏。"],
+      SCANNED: ["这可能是扫描版 PDF", "里面没有文字层，只有图片。需要先用 OCR（如白描、Adobe Scan）转成文字。"]
+    };
+    const m = map[e.message] || ["导入失败", e.message || String(e)];
+    showErr(m[0], m[1]);
+    console.error(e);
+  }
+}
+
+/* ============================================================
+   7. 交互
+   ============================================================ */
+$("fileInput").onchange = async e=>{
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (f) await loadFile(f);
+};
+$("pasteBtn").onclick = ()=>{
+  const t = prompt("把 Markdown / 纯文本粘到这里：","");
+  if (t && t.trim()) finishLoad(parseMarkdown(t), "粘贴的内容.md");
+};
+
+const drop = $("drop");
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault(); drop.classList.add("hot");
+}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault(); drop.classList.remove("hot");
+}));
+drop.addEventListener("drop", async e=>{
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) await loadFile(f);
+});
+window.addEventListener("dragover", e=>e.preventDefault());
+window.addEventListener("drop", e=>e.preventDefault());
+
+$("reopenBtn").onclick = ()=>{
+  S.blocks = []; S.title=""; S.fileName=""; S.filter=""; S.cutAt=-1;
+  S.hasLabel = false; S.stripLabel = false;
+  blockEls = [];
+  $("blockList").innerHTML = "";
+  $("drop").style.display = "";
+  $("reopenBtn").style.display = "none";
+  $("titleCard").style.display = "none";
+  $("metricSection").style.display = "none";
+  $("tools").style.display = "none";
+  $("sticky").style.display = "none";
+  $("errBox").innerHTML = "";
+  $("fileInput").value = "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+$("themeBtn").onclick = ()=>{
+  const cur = document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", cur);
+  try{ localStorage.setItem("doccnt.theme", cur); }catch(e){}
+};
+
+function setAll(fn){
+  S.blocks.forEach((b,i)=>{ b.selected = fn(b, i); });
+  renderBlocks(false); renderMetrics(); renderSticky();
+}
+$("selAll").onclick = ()=> setAll(()=>true);
+$("selNone").onclick = ()=> setAll(()=>false);
+$("selInvert").onclick = ()=> setAll(b=>!b.selected);
+$("stripBtn").onclick = ()=>{
+  S.stripLabel = !S.stripLabel;
+  recountAll(); renderMetrics(); renderSticky(); renderBlocks(false);
+  toast(S.stripLabel ? "已忽略「标题：」前缀" : "「标题：」重新计入");
+};
+
+$("selRange").onclick = ()=>{
+  const a = prompt("从第几块开始？（1 - " + S.blocks.length + "）","1"); if(!a) return;
+  const b = prompt("到第几块结束？（1 - " + S.blocks.length + "）", String(S.blocks.length)); if(!b) return;
+  const x = Math.max(1,+a||1), y = Math.min(S.blocks.length, +b||S.blocks.length);
+  setAll((_,i)=> i+1>=x && i+1<=y);
+  toast(`已选中第 ${x} - ${y} 块`);
+};
+
+let filterTimer;
+$("filterInput").addEventListener("input", e=>{
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(()=>{
+    S.filter = e.target.value.trim();
+    renderBlocks(false);
+  }, 180);
+});
+$("selMatch").onclick = ()=>{
+  if (!S.filter){ toast("先在上面输入关键词"); return; }
+  let n = 0;
+  S.blocks.forEach(b=>{ if (matchesFilter(b) && !b.selected){ b.selected = true; n++; } });
+  renderBlocks(false); renderMetrics(); renderSticky();
+  toast(n ? `已选中 ${n} 个匹配块` : "匹配块都已经选中了");
+};
+$("unselMatch").onclick = ()=>{
+  if (!S.filter){ toast("先在上面输入关键词"); return; }
+  let n = 0;
+  S.blocks.forEach(b=>{ if (matchesFilter(b) && b.selected){ b.selected = false; n++; } });
+  renderBlocks(false); renderMetrics(); renderSticky();
+  toast(n ? `已取消 ${n} 个匹配块` : "没有可取消的匹配块");
+};
+
+async function copyTitle(){
+  const ok = await copyText(S.title);
+  toast(ok ? "标题已复制：" + S.title : "复制失败，请长按标题手动选择");
+}
+$("copyTitleBtn").onclick = copyTitle;
+$("copyTitleBtn2").onclick = copyTitle;
+
+$("copyNameBtn").onclick = async ()=>{
+  const n = S.fileName || S.title;
+  const ok = await copyText(n);
+  toast(ok ? "完整文件名已复制：" + n : "复制失败");
+};
+
+/* ---------------- 当前时间 ---------------- */
+function pad2(n){ return String(n).padStart(2, "0"); }
+function stamp(fmt){
+  const d = new Date();
+  const Y = d.getFullYear(), M = pad2(d.getMonth()+1), D = pad2(d.getDate());
+  const h = pad2(d.getHours()), m = pad2(d.getMinutes());
+  switch (fmt){
+    case "dash":  return `${Y}-${M}-${D} ${h}:${m}`;
+    case "date":  return `${Y}${M}${D}`;
+    case "cn":    return `${d.getMonth()+1}月${d.getDate()}日 ${h}:${m}`;
+    default:      return `${Y}${M}${D} ${h}:${m}`;
+  }
+}
+function tickClock(){
+  const el = $("clockTxt");
+  if (el) el.textContent = stamp("compact");
+}
+$("copyTimeBtn").onclick = async ()=>{
+  const t = stamp("compact");
+  const ok = await copyText(t);
+  toast(ok ? "时间已复制：" + t : "复制失败");
+};
+tickClock();
+setInterval(tickClock, 15000);
+
+$("titlePick").onchange = e=>{
+  S.titleIdx = +e.target.value || 0;
+  renderTitle();
+  toast("已切换标题来源：" + S.titleFrom);
+};
+
+$("copySelBtn").onclick = async ()=>{
+  const txt = S.blocks.filter(b=>b.selected).map(b=>b.text).join("\n\n");
+  if (!txt.trim()){ toast("还没有选中任何内容"); return; }
+  const ok = await copyText(txt);
+  toast(ok ? "已复制选中内容（纯文本）" : "复制失败");
+};
+
+async function copyReport(){
+  const { sel, all, nSel, nAll, parasSel, parasAll } = totals();
+  const cal = CALIBERS.find(c=>c.k===S.caliber) || CALIBERS[0];
+  const lines = [
+    `标题：${S.title}`,
+    `文件：${S.fileName}${S.kind === "docx" ? "（Word）" : "（Markdown）"}`,
+    "",
+    `已选 / 全文：${nSel} / ${nAll} 块`,
+    ...CALIBERS.map(c=>`${c.name}：${sel[c.k].toLocaleString()} / ${all[c.k].toLocaleString()} ${c.unit}`),
+    `净字符：${sel.netChars.toLocaleString()} / ${all.netChars.toLocaleString()}`,
+    `段落：${sel.parasSel} / ${parasAll}`,
+    "",
+    `中文字符（汉字+全角标点）：${sel.zhongwen.toLocaleString()} / ${all.zhongwen.toLocaleString()}`,
+    `非中文单词：${sel.nonCnTokens.toLocaleString()} / ${all.nonCnTokens.toLocaleString()}`,
+    `Word 字数：${sel.wordStrict.toLocaleString()} / ${all.wordStrict.toLocaleString()}`,
+    `主口径：${cal.name} ${sel[cal.k].toLocaleString()} ${cal.unit}`
+  ];
+  const ok = await copyText(lines.join("\n"));
+  toast(ok ? "统计报告已复制" : "复制失败");
+}
+
+/* 启动 */
+(function boot(){
+  try{
+    const th = localStorage.getItem("doccnt.theme");
+    if (th) document.documentElement.setAttribute("data-theme", th);
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
