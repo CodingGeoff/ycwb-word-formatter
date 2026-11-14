@@ -2118,18 +2118,48 @@ function stamp(fmt){
   const Y = d.getFullYear(), M = pad2(d.getMonth()+1), D = pad2(d.getDate());
   const h = pad2(d.getHours()), m = pad2(d.getMinutes());
   switch (fmt){
-    case "dash":  return `${Y}-${M}-${D} ${h}:${m}`;
-    case "date":  return `${Y}${M}${D}`;
-    case "cn":    return `${d.getMonth()+1}月${d.getDate()}日 ${h}:${m}`;
-    default:      return `${Y}${M}${D} ${h}:${m}`;
+    case "compact": return `${Y}${M}${D} ${h}:${m}`;          // 20261114 12:44
+    case "dash":    return `${Y}-${M}-${D} ${h}:${m}`;         // 2026-11-14 12:44
+    case "date":    return `${Y}${M}${D}`;                     // 20261114
+    case "cn":      return `${d.getMonth()+1}月${d.getDate()}日 ${h}:${m}`;
+    default:        return `${Y}.${M}.${D} ${h}:${m}`;         // 2026.11.14 12:44 ★默认
   }
 }
+const TIME_FMTS = ["dot", "compact", "dash", "cn", "date"];
+let timeFmt = "dot";
+try{
+  const v = localStorage.getItem("dc.timeFmt");
+  if (TIME_FMTS.indexOf(v) >= 0) timeFmt = v;
+}catch(_){}
+
 function tickClock(){
   const el = $("clockTxt");
-  if (el) el.textContent = stamp("compact");
+  if (el) el.textContent = stamp(timeFmt);
+}
+function cycleTimeFmt(){
+  timeFmt = TIME_FMTS[(TIME_FMTS.indexOf(timeFmt) + 1) % TIME_FMTS.length];
+  try{ localStorage.setItem("dc.timeFmt", timeFmt); }catch(_){}
+  tickClock();
+  toast("时间格式已换成　" + stamp(timeFmt) + "　（长按按钮可再换）");
+}
+
+/* 点一下复制 · 长按换格式 */
+let tPressTimer = null, tLongFired = false;
+const tBtn = $("copyTimeBtn");
+if (tBtn){
+  tBtn.title = "点一下复制 · 长按切换格式";
+  tBtn.addEventListener("pointerdown", ()=>{
+    tLongFired = false;
+    clearTimeout(tPressTimer);
+    tPressTimer = setTimeout(()=>{ tLongFired = true; cycleTimeFmt(); }, 550);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>
+    tBtn.addEventListener(ev, ()=>clearTimeout(tPressTimer)));
+  tBtn.addEventListener("contextmenu", e=>e.preventDefault());
 }
 $("copyTimeBtn").onclick = async ()=>{
-  const t = stamp("compact");
+  if (tLongFired){ tLongFired = false; return; }
+  const t = stamp(timeFmt);
   const ok = await copyText(t);
   toast(ok ? "时间已复制：" + t : "复制失败");
 };
