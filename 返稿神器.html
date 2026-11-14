@@ -122,8 +122,11 @@
   <div id="drop" style="margin-top:12px">
     <div class="ic">📄</div>
     <div class="t1">点这里选 docx / srt，或把文件拖进来</div>
-    <div class="t2">Word 接受修订 · 字幕只改名　·　支持批量 · 纯本地，文件不会离开这台设备</div>
-    <input type="file" id="file" accept=".docx,.srt,.vtt,application/x-subrip,text/vtt,text/plain" multiple hidden>
+    <div class="t2">Word 接受修订 · 字幕只改名　·　支持批量 · 纯本地<br>选择器里看不到 .srt，就点「所有文件」，或用下面的「粘贴字幕文字」</div>
+    <input type="file" id="file" accept=".docx,.srt,.vtt,.txt,text/*,application/x-subrip,application/octet-stream,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+  </div>
+  <div class="bar" style="margin-top:10px">
+    <button id="pasteSub" style="flex:1">✎ 粘贴字幕文字（选不到文件时用）</button>
   </div>
 </div>
 
@@ -914,10 +917,15 @@ async function handleFiles(fileList){
     const rec = { origName: f.name };
     try {
       if (/\.doc$/i.test(f.name)) throw new Error("老式 .doc 读不了，请先「另存为 .docx」");
-      const isSub = /\.(srt|vtt)$/i.test(f.name);
-      if (!isSub && !/\.docx$/i.test(f.name)) throw new Error("只支持 .docx / .srt / .vtt");
       const buf = await f.arrayBuffer();
-      const r = isSub ? await processSubtitle(buf, f.name, opt) : await processDocx(buf, f.name, opt);
+      // .docx 走修订处理；其余一切按文本处理（扩展名不可靠，看内容）
+      let r;
+      if (/\.docx$/i.test(f.name)){
+        r = await processDocx(buf, f.name, opt);
+      } else {
+        r = await processSubtitle(buf, f.name, opt);
+        if (!r.built || !r.built.name) throw new Error("这个文件读不出内容");
+      }
       Object.assign(rec, r);
     } catch (e){
       rec.error = e && e.message ? e.message : String(e);
@@ -955,6 +963,28 @@ function bind(){
     if (ok.length === 1) return download(ok[0].bytes, ok[0].built.name);
     const z = zipStore(ok.map(function(r){ return { name: r.built.name, bytes: r.bytes }; }));
     download(z, "返稿-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + ".zip");
+  });
+
+  const pb = document.getElementById("pasteSub");
+  if (pb) pb.addEventListener("click", async function(){
+    const txt = prompt("把字幕全文粘到这里（SRT / VTT 都行）：", "");
+    if (!txt || !txt.trim()) return;
+    const opt2 = optFromUi();
+    const d = new Date();
+    const ymd = d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
+    const base = (opt2.masthead || "").trim();
+    const fakeName = ymd + "-" + (base ? base + "-" : "") + "字幕.srt";
+    const rec = { origName: fakeName + "（粘贴）" };
+    try{
+      const bytes = enc8.encode(txt);
+      Object.assign(rec, await processSubtitle(bytes.buffer, fakeName, opt2));
+      rec.origName = fakeName + "（粘贴）";
+      rec.pasted = true;
+    }catch(e){
+      rec.error = e && e.message ? e.message : String(e);
+    }
+    RESULTS.push(rec);
+    render();
   });
 
   document.getElementById("clear").addEventListener("click", function(){
