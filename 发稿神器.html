@@ -33,6 +33,25 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
 .ibtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;
   width:36px;height:36px;font-size:15px;cursor:pointer;display:grid;place-items:center}
 
+/* ---------- SRT 面板 ---------- */
+.srtcard{margin:10px 0 0;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:13px 14px}
+.srtcard h4{margin:0 0 9px;font-size:11.5px;font-weight:800;color:var(--dim);letter-spacing:.08em;
+  display:flex;align-items:center;gap:6px;text-transform:uppercase}
+.srtcard h4 b{color:var(--accent)}
+.srtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:7px}
+.srtcell{background:var(--soft);border-radius:10px;padding:7px 9px}
+.srtcell .k{font-size:10.5px;color:var(--dim);line-height:1.3;white-space:nowrap}
+.srtcell .v{font-size:15px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.35}
+.srtcell .v small{font-size:10px;font-weight:700;color:var(--dim);margin-left:2px}
+.srttoggles{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.srttg{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;
+  padding:5px 11px;font-size:11.5px;font-weight:700;color:var(--dim);cursor:pointer;user-select:none;background:var(--card)}
+.srttg.on{background:var(--soft);border-color:transparent;color:var(--accent)}
+.srttg input{display:none}
+.srtnote{margin-top:9px;font-size:11.5px;color:var(--dim);line-height:1.7}
+.srtnote b{color:var(--ink);font-weight:700}
+.bcue{font-family:var(--mono);font-size:9.5px;color:var(--dim);opacity:.85;white-space:nowrap}
+
 /* ---------- import ---------- */
 .drop{margin:16px 0;border:1.5px dashed var(--line);border-radius:16px;background:var(--card);
   padding:26px 18px;text-align:center;transition:.18s}
@@ -225,10 +244,10 @@ html[data-theme=dark] .err{background:#2a1215;color:#fca5a5;border-color:#5b2027
   <section class="drop" id="drop">
     <div class="ico">📄</div>
     <h3>导入文档</h3>
-    <p>.docx / .pdf / .md / .txt　·　默认全选，可逐段勾选<br>全部在本机完成，不上传</p>
+    <p>.docx / .pdf / .md / .txt / <b>.srt</b>　·　默认全选，可逐段勾选<br>全部在本机完成，不上传</p>
     <div class="row">
       <label class="btn pri">选择文件<input type="file" id="fileInput"
-        accept=".docx,.pdf,.md,.markdown,.mdown,.txt,application/pdf,text/markdown,text/plain"></label>
+        accept=".docx,.pdf,.md,.markdown,.mdown,.txt,.srt,.vtt,application/pdf,text/markdown,text/plain,application/x-subrip,text/vtt"></label>
       <button class="btn ghost" id="pasteBtn">粘贴 Markdown</button>
     </div>
   </section>
@@ -262,6 +281,13 @@ html[data-theme=dark] .err{background:#2a1215;color:#fca5a5;border-color:#5b2027
     <div class="minor" id="minorLine"></div>
   </section>
 
+  <section class="srtcard" id="srtCard" style="display:none">
+    <h4><b>SRT</b> 字幕概况</h4>
+    <div class="srtgrid" id="srtGrid"></div>
+    <div class="srttoggles" id="srtToggles"></div>
+    <div class="srtnote" id="srtNote"></div>
+  </section>
+
   <section class="tools" id="tools" style="display:none">
     <div class="trow">
       <button class="btn sm" id="selAll">全选</button>
@@ -288,6 +314,7 @@ html[data-theme=dark] .err{background:#2a1215;color:#fca5a5;border-color:#5b2027
         <li><b>.docx</b> —— 解 zip + 解析 XML，标题取文档属性；表格、列表都能识别</li>
         <li><b>.pdf</b> —— 内置最小 PDF 提取器（解 Flate 流 + ToUnicode CMap），不联网、不装库</li>
         <li><b>.md / .txt</b> —— front matter、标题、列表、表格、代码块都能分块</li>
+        <li><b>.srt / .vtt</b> —— 字幕：自动剥序号与时间轴、清 HTML 标签与 ASS 覆盖码、解 HTML 实体、多行合成一行；<b>GBK / GB18030 老字幕也能读</b>。另有「只算中文行」（中英双行只数中文）、「剔除（音乐）（掌声）」、「重复条只算一次」三个开关</li>
         <li><b>.doc</b>（1997 老格式）—— 浏览器读不了，先另存为 .docx</li>
         <li><b>扫描版 PDF</b> —— 没有文字层，需要先 OCR</li>
       </ul>
@@ -1372,7 +1399,7 @@ function totals(){
   return { sel, all, nSel, nAll, parasSel, parasAll };
 }
 
-const KIND_LABEL = { docx:"Word 文档", md:"Markdown", pdf:"PDF" };
+const KIND_LABEL = { docx:"Word 文档", md:"Markdown", pdf:"PDF", srt:"SRT 字幕" };
 
 function buildTitleCandidates(doc, fileName){
   const list = [];
@@ -1401,7 +1428,7 @@ function buildTitleCandidates(doc, fileName){
   if (np.title && np.title !== np.base) add(np.title, "文件名解析");
   else if (np.base) add(np.base, "文件名");
 
-  if (first && !TITLE_LABEL_RE.test(first.text)){
+  if (first && doc.kind !== "srt" && !TITLE_LABEL_RE.test(first.text)){
     const t = first.text;
     if (t.length <= 80 && !/[。；;]$/.test(t)) add(t, "首段");
   }
@@ -1512,6 +1539,75 @@ function renderMetrics(){
 
   const rp = $("copyReport");
   if (rp) rp.onclick = copyReport;
+
+  renderSrtCard();          // SRT 面板跟着一起刷新（非字幕文件会自动收起）
+}
+
+/* ============================================================
+   1.6 SRT 面板渲染
+   ============================================================ */
+function fmtDur(sec){
+  sec = Math.max(0, +sec || 0);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60);
+  if (h > 0) return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  return m + ":" + String(s).padStart(2, "0");
+}
+
+function renderSrtCard(){
+  const card = $("srtCard");
+  if (!card) return;
+  if (!S.srt){ card.style.display = "none"; return; }
+  card.style.display = "block";
+  const s = S.srt;
+  const o = s.opt || SRT_OPT;
+  const { sel } = totals();
+  const total = sel.wordStrict;
+  const mins = s.duration / 60;
+  const perMin = s.duration >= 1 ? Math.round(total / mins) : 0;
+  let counted = 0, longest = 0;
+  for (const b of S.blocks){
+    if (!b.selected) continue;
+    counted++;
+    if (b.s.wordStrict > longest) longest = b.s.wordStrict;
+  }
+  const avg = counted ? Math.round(total / counted) : 0;
+
+  const cells = [
+    ["字幕条", s.cues, "条"],
+    ["计入", counted, "条"],
+    ["总时长", fmtDur(s.duration), ""],
+    ["每分钟", perMin, "字"],
+    ["平均每条", avg, "字"],
+    ["最长一条", longest, "字"]
+  ];
+  $("srtGrid").innerHTML = cells.map(([k, v, u])=>
+    `<div class="srtcell"><div class="k">${k}</div><div class="v">${v}${u ? `<small>${u}</small>` : ""}</div></div>`
+  ).join("");
+
+  const items = [
+    ["cnOnly",      "只算中文行"],
+    ["dropSfx",     "剔除（音乐）（掌声）"],
+    ["dropSpeaker", "剔除「小明：」"],
+    ["dedupe",      "重复条只算一次"]
+  ];
+  $("srtToggles").innerHTML = items.map(([k, label])=>
+    `<label class="srttg${o[k] ? " on" : ""}"><input type="checkbox" data-srt="${k}"${o[k] ? " checked" : ""}>${label}</label>`
+  ).join("");
+
+  const notes = [];
+  if (s.encoding && s.encoding !== "utf-8")
+    notes.push(`按 <b>${esc(s.encoding)}</b> 解码（GBK 老文件也能读）`);
+  if (s.bilingual)
+    notes.push(`<b>${s.bilingual}</b> 条是中英双行${o.cnOnly ? "，当前只算中文行" : "，英文会按「非中文单词」计入，可开「只算中文行」"}`);
+  if (s.dupExtra)
+    notes.push(`<b>${s.dupExtra}</b> 条内容重复${o.dedupe ? `，已跳过 ${s.dupRemoved} 条` : "，当前重复计入"}`);
+  if (s.sfxOnly)
+    notes.push(`<b>${s.sfxOnly}</b> 条整条是「（音乐）」「（掌声）」这类注释${o.dropSfx ? "，已剔除" : "，可开「剔除」"}`);
+  if (s.dropped)
+    notes.push(`另有 <b>${s.dropped}</b> 条清洗后为空，未计入`);
+  if (s.overlap)
+    notes.push(`<b style="color:var(--warn)">${s.overlap}</b> 处时间轴重叠（不影响字数，仅供核对）`);
+  $("srtNote").innerHTML = notes.length ? notes.join("　·　") : "字幕很干净，没有需要特殊处理的地方。";
 }
 
 function renderSticky(){
@@ -1577,6 +1673,7 @@ function buildBlocks(){
          <div class="bmeta">
            <span class="btag ${tagCls}">${esc(TYPE_LABEL[b.type] || b.type)}</span>
            <span class="bidx">#${i+1}</span>
+           ${b.cue ? `<span class="bcue">${srtTime(b.cue.start)}→${srtTime(b.cue.end)}</span>` : ''}
            ${b.cutBy ? '<span class="btag cut">已截断</span>' : ''}
          </div>
          <div class="btxt">${esc(b.text)}</div>
@@ -1604,6 +1701,186 @@ function buildBlocks(){
 }
 
 /* ============================================================
+   1.5 SRT / VTT 字幕解析（高级清洗）
+   ------------------------------------------------------------
+   字幕文件的坑比正文多得多：
+     · 序号行、时间轴行
+     · <i> <b> <font color=...> 这类 HTML 标签
+     · {\an8}{\pos(320,40)} 这类 ASS/SSA 覆盖标签
+     · &amp; &#39; 这类 HTML 实体
+     · 零宽字符、BOM、&nbsp;
+     · 一条字幕拆成两三行
+     · 中英双行（英文字幕会污染中文字数）
+     · （音乐）（掌声）这类音效行
+     · GBK / GB18030 编码的老文件
+   ============================================================ */
+const SRT_LINE = /^\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})/;
+const SRT_OPT = { cnOnly:false, dropSfx:false, dropSpeaker:false, dedupe:false };
+
+function srtSec(h, m, s, ms){
+  return (+(h||0)) * 3600 + (+m) * 60 + (+s) + (+String(ms).padEnd(3, "0")) / 1000;
+}
+
+// 音效 / 音乐 这类整条没有实际文字的注释
+// 字幕里最常见的 HTML 实体
+const SRT_ENT = { amp:"&", lt:"<", gt:">", quot:'"', apos:"'", nbsp:"\u00a0",
+  ldquo:"\u201c", rdquo:"\u201d", lsquo:"\u2018", rsquo:"\u2019",
+  mdash:"\u2014", ndash:"\u2013", hellip:"\u2026", middot:"\u00b7",
+  times:"\u00d7", laquo:"\u00ab", raquo:"\u00bb", copy:"\u00a9", deg:"\u00b0" };
+
+const SFX_RE = /[（(\[【]\s*(?:音乐|音效|掌声|笑声|笑|旁白|画外音|背景音乐|BGM|MUSIC|SOUND|APPLAUSE|LAUGH(?:S|TER)?|SILENCE|PAUSE)\s*[）)\]】]/gi;
+
+function cleanSrtLine(line, opt){
+  let s = String(line == null ? "" : line);
+  s = s.replace(/\{\\[^}]*\}/g, "");                                    // ASS/SSA 覆盖标签
+  s = s.replace(/<\/?[A-Za-z][^>]{0,80}>/g, "");                        // <i> <b> <font ...> <v 张三>
+  s = s.replace(/&#(\d{1,6});/g, (_, d)=>String.fromCharCode(+d))
+       .replace(/&#x([0-9a-f]{1,5});/gi, (_, h)=>String.fromCharCode(parseInt(h, 16)))
+       .replace(/&([A-Za-z]{2,8});/g, (m0, name)=>(SRT_ENT[name.toLowerCase()] !== undefined ? SRT_ENT[name.toLowerCase()] : m0));
+  s = s.replace(/[\u200B-\u200D\uFEFF\u2060\u00A0]/g, " ");             // 零宽 / 不换行空格
+  s = s.replace(/[♪♫♬♩]/g, "");                                         // 音符符号
+  s = s.replace(/^-+\s*/, "");                                          // 对白破折号
+  if (opt && opt.dropSfx) s = s.replace(SFX_RE, "");
+  if (opt && opt.dropSpeaker) s = s.replace(/^\s*[^\s：:]{1,12}[：:]\s*/, "");
+  return s.replace(/[ \t\u3000]+/g, " ").trim();
+}
+
+// 一条字幕里的多行合成一行：中文之间不补空格，英文之间补
+function joinSrtLines(lines){
+  let out = "";
+  for (let l of lines){
+    l = l.trim();
+    if (!l) continue;
+    if (!out){ out = l; continue; }
+    if (/[A-Za-z]-$/.test(out) && /^[a-z]/.test(l)){
+      out = out.slice(0, -1) + l;                       // 英文行尾连字符
+      continue;
+    }
+    const a = out.slice(-1), b = l[0];
+    const space = /[A-Za-z0-9,.;:!?'")\]]/.test(a) && /[A-Za-z0-9"'(\[]/.test(b);
+    out += (space ? " " : "") + l;
+  }
+  return out;
+}
+
+function srtTime(sec){
+  sec = Math.max(0, +sec || 0);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+
+function parseSrt(src, opt){
+  opt = Object.assign({}, SRT_OPT, opt || {});
+  const text = String(src || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const lines = text.split("\n");
+
+  /* ---- ① 切出每条字幕 ---- */
+  const cues = [];
+  let cur = null;
+  for (let i = 0; i < lines.length; i++){
+    const line = lines[i];
+    const m = SRT_LINE.exec(line);
+    if (m){
+      cur = { start: srtSec(m[1], m[2], m[3], m[4]),
+              end:   srtSec(m[5], m[6], m[7], m[8]),
+              lines: [] };
+      cues.push(cur);
+      continue;
+    }
+    if (!cur) continue;                                   // WEBVTT 头 / 序号 / 空行
+    if (!line.trim()){ cur = null; continue; }            // 空行 = 这条结束
+    if (/^\s*\d{1,6}\s*$/.test(line)){
+      const nx = lines[i + 1];
+      if (nx !== undefined && SRT_LINE.test(nx)){ cur = null; continue; }   // 下一条的序号
+    }
+    cur.lines.push(line);
+  }
+
+  /* ---- ② 逐条清洗 + 统计 ---- */
+  const blocks = [];
+  const seen = new Map();
+  const st = { cues: cues.length, dropped: 0, dupExtra: 0, dupRemoved: 0,
+               bilingual: 0, sfxOnly: 0, overlap: 0, emptyLines: 0 };
+  let tMin = Infinity, tMax = 0;
+
+  for (let k = 0; k < cues.length; k++){
+    const c = cues[k];
+    if (isFinite(c.start)) tMin = Math.min(tMin, c.start);
+    if (isFinite(c.end)) tMax = Math.max(tMax, c.end);
+    if (k > 0 && c.start < cues[k - 1].end - 0.001) st.overlap++;
+
+    // 先按「不剔除」洗一遍，用来判断这条到底是什么
+    const plain = c.lines.map(l => cleanSrtLine(l, { dropSfx:false, dropSpeaker:false }))
+                         .filter(l => l.trim());
+    const plainText = joinSrtLines(plain);
+    if (!plainText){ st.dropped++; continue; }
+    const onlySfx = plain.every(l => l.replace(SFX_RE, "").trim() === "");
+    if (onlySfx) st.sfxOnly++;
+
+    // 按用户选项再洗一遍
+    let ls = c.lines.map(l => cleanSrtLine(l, opt)).filter(l => l.trim());
+
+    const cjk = ls.filter(l => /[\u3400-\u9FFF]/.test(l));
+    const lat = ls.filter(l => /[A-Za-z]/.test(l) && !/[\u3400-\u9FFF]/.test(l));
+    if (cjk.length && lat.length) st.bilingual++;
+    if (opt.cnOnly && cjk.length) ls = cjk;
+
+    const txt = joinSrtLines(ls);
+    if (!txt){ st.dropped++; continue; }                   // 剔干净了
+
+    const key = txt;
+    if (seen.has(key)){
+      st.dupExtra++;
+      if (opt.dedupe){ st.dupRemoved++; continue; }
+    } else seen.set(key, 1);
+
+    blocks.push({ type:"p", raw: c.lines.join("\n"), text: txt,
+                  cue:{ i: k + 1, start: c.start, end: c.end } });
+  }
+
+  const srt = {
+    cues: st.cues,
+    kept: blocks.length,
+    dropped: st.dropped,
+    dupExtra: st.dupExtra,
+    dupRemoved: st.dupRemoved,
+    bilingual: st.bilingual,
+    sfxOnly: st.sfxOnly,
+    overlap: st.overlap,
+    duration: (tMax > 0 && isFinite(tMin)) ? Math.max(0, tMax - tMin) : 0,
+    encoding: opt.enc || "utf-8",
+    opt: { cnOnly: !!opt.cnOnly, dropSfx: !!opt.dropSfx,
+           dropSpeaker: !!opt.dropSpeaker, dedupe: !!opt.dedupe }
+  };
+  return { blocks, kind: "srt", title: null, titleGuess: null, srt };
+}
+
+/* ---- 编码自适应：UTF-8 优先，失败退回 GB18030 ---- */
+async function readTextSmart(file){
+  const buf = await file.arrayBuffer();
+  const u8 = new Uint8Array(buf);
+  if (u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF)
+    return { text: new TextDecoder("utf-8").decode(u8.subarray(3)), enc: "utf-8-bom" };
+  if (u8[0] === 0xFF && u8[1] === 0xFE)
+    return { text: new TextDecoder("utf-16le").decode(u8.subarray(2)), enc: "utf-16le" };
+  if (u8[0] === 0xFE && u8[1] === 0xFF)
+    return { text: new TextDecoder("utf-16be").decode(u8.subarray(2)), enc: "utf-16be" };
+  try{
+    return { text: new TextDecoder("utf-8", { fatal:true }).decode(u8), enc: "utf-8" };
+  }catch(_){
+    for (const enc of ["gb18030", "big5"]){
+      try{
+        const t = new TextDecoder(enc, { fatal:true }).decode(u8);
+        return { text: t, enc };
+      }catch(_e){ /* 换下一个 */ }
+    }
+    return { text: new TextDecoder("utf-8").decode(u8), enc: "utf-8" };
+  }
+}
+
+/* ============================================================
    6. 载入文档
    ============================================================ */
 function finishLoad(doc, fileName){
@@ -1619,6 +1896,7 @@ function finishLoad(doc, fileName){
   }
   S.blocks = doc.blocks;
   S.kind = doc.kind;
+  S.srt = doc.srt || null;
   S.fileName = fileName || "";
   S.filter = "";
   $("filterInput").value = "";
@@ -1678,8 +1956,13 @@ async function loadFile(file){
       finishLoad({ blocks, title: metaTitle || null, titleGuess: null, kind:"pdf" }, name);
     } else if (lower.endsWith(".doc")){
       showErr("这是旧版 .doc 格式", "老 .doc 是二进制格式（OLE2），浏览器里读不了。请用 Word / WPS 打开 → 另存为 → 选 .docx，再导入这里；或者用 wxmd.py（Python 端可以调 antiword / LibreOffice 转换）。");
+    } else if (lower.endsWith(".srt") || lower.endsWith(".vtt")){
+      const { text: txt, enc } = await readTextSmart(file);
+      S.srtSrc = txt; S.srtEnc = enc;
+      finishLoad(parseSrt(txt, Object.assign({}, SRT_OPT, { enc })), name);
     } else {
-      const txt = await file.text();
+      const { text: txt } = await readTextSmart(file);
+      S.srtSrc = null; S.srtEnc = null;
       finishLoad(parseMarkdown(txt), name);
     }
   }catch(e){
@@ -1875,6 +2158,18 @@ async function copyReport(){
     if (th) document.documentElement.setAttribute("data-theme", th);
   }catch(e){}
 })();
+
+/* ---- 供调试/自检用 ---- */
+window.__dc = { parseSrt, parseMarkdown, readTextSmart, SRT_OPT, loadFile, finishLoad, countAll, S };
+
+/* ---- SRT 选项：改了就重新解析 ---- */
+document.addEventListener("change", function(e){
+  const el = e.target;
+  if (!el || !el.dataset || !el.dataset.srt) return;
+  SRT_OPT[el.dataset.srt] = el.checked;
+  if (!S.srtSrc) return;
+  finishLoad(parseSrt(S.srtSrc, Object.assign({}, SRT_OPT, { enc: S.srtEnc })), S.fileName);
+});
 </script>
 </body>
 </html>
