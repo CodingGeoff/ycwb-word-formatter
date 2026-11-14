@@ -121,9 +121,9 @@
   <h2><span class="n">1</span>选文件</h2>
   <div id="drop" style="margin-top:12px">
     <div class="ic">📄</div>
-    <div class="t1">点这里选 docx，或把文件拖进来</div>
-    <div class="t2">支持批量 · 纯本地处理，文件不会离开这台设备</div>
-    <input type="file" id="file" accept=".docx" multiple hidden>
+    <div class="t1">点这里选 docx / srt，或把文件拖进来</div>
+    <div class="t2">Word 接受修订 · 字幕只改名　·　支持批量 · 纯本地，文件不会离开这台设备</div>
+    <input type="file" id="file" accept=".docx,.srt,.vtt,application/x-subrip,text/vtt,text/plain" multiple hidden>
   </div>
 </div>
 
@@ -151,6 +151,15 @@
           <option value="before">标题前面 → 20261108-羊城晚报-返稿-标题…</option>
           <option value="end">文件名末尾 → …-标题-徐芷晴译-盛嘉审-返稿</option>
         </select>
+      </div>
+      <div class="fld">
+        <label>译者（留空自动找）</label>
+        <input type="text" id="optTrans" placeholder="如 徐芷晴">
+        <div class="hint">字幕里通常没有署名，这里填一次即可</div>
+      </div>
+      <div class="fld">
+        <label>审校（留空自动找）</label>
+        <input type="text" id="optRev" placeholder="如 盛嘉">
       </div>
       <div class="fld">
         <label>日期缺年份时用哪一年</label>
@@ -187,6 +196,8 @@
       <li><b>文件名格式</b>：<code>YYYYMMDD-报纸名返稿-标题-译者译-审校审.docx</code></li>
       <li><b>日期</b>：一律补齐成 8 位。八位不动；六位 <code>261114</code> → <code>20261114</code>；四位 <code>1114</code> → <code>20261114</code>。</li>
       <li><b>译者 / 审校</b>：文件名里没有，就去正文里找「翻译|某某」「审校|某某」那一行补进来。</li>
+      <li><b>字幕 .srt / .vtt</b>：没有修订可接受，所以只做改名——日期补 8 位、加「返稿」、补译者审校。
+        文件内容一个字节都不动，原样下载。</li>
       <li>老式 <code>.doc</code>（二进制）读不了，请先在 Word 里「另存为 .docx」。</li>
     </ul>
   </div>
@@ -739,9 +750,65 @@ async function processDocx(buf, fileName, opt){
       : null
   };
 
+  applyOverrides(info, opt);
   const built = buildName(fileName, info, opt);
   const outBuf = await rebuildZip(z, updates);
   return { bytes: outBuf, stat, info, built, origName: fileName };
+}
+
+function applyOverrides(info, opt){
+  if (opt.trans) info.translator = opt.trans;
+  if (opt.rev)   info.reviewer = opt.rev;
+}
+
+/* ============================================================
+   SRT / VTT：只改名，内容一个字节不动
+   ============================================================ */
+const SRT_TS_LINE = /^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}[,.]\d{1,3}\s*-->\s*(?:\d{1,2}:)?\d{1,2}:\d{2}[,.]\d{1,3}/;
+
+function decodeTextSmart(u8){
+  if (u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF)
+    return { text: new TextDecoder("utf-8").decode(u8.subarray(3)), enc: "utf-8-bom" };
+  if (u8[0] === 0xFF && u8[1] === 0xFE)
+    return { text: new TextDecoder("utf-16le").decode(u8.subarray(2)), enc: "utf-16le" };
+  if (u8[0] === 0xFE && u8[1] === 0xFF)
+    return { text: new TextDecoder("utf-16be").decode(u8.subarray(2)), enc: "utf-16be" };
+  try{
+    return { text: new TextDecoder("utf-8", { fatal:true }).decode(u8), enc: "utf-8" };
+  }catch(_){
+    for (const enc of ["gb18030", "big5"]){
+      try{ return { text: new TextDecoder(enc, { fatal:true }).decode(u8), enc }; }catch(_e){}
+    }
+    return { text: new TextDecoder("utf-8").decode(u8), enc: "utf-8" };
+  }
+}
+
+function subtitleTexts(txt){
+  const out = [];
+  for (const line of String(txt || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n")){
+    if (!line.trim()) continue;
+    if (SRT_TS_LINE.test(line)) continue;                       // 时间轴
+    if (/^\s*\d{1,6}\s*$/.test(line)) continue;                // 序号
+    out.push(line.replace(/<[^>]{0,80}>/g, "").replace(/\{\\[^}]*\}/g, "").trim());
+  }
+  return out.filter(Boolean);
+}
+
+async function processSubtitle(buf, fileName, opt){
+  const u8 = new Uint8Array(buf);
+  const { text, enc } = decodeTextSmart(u8);
+  const lines = subtitleTexts(text);
+  const cues = (text.match(/-->/g) || []).length;
+  const info = {
+    translator: pickRole(lines, ROLE.trans) || pickRoleTail(lines) || null,
+    reviewer:   pickRole(lines, ROLE.rev) || null,
+    year: null,
+    encoding: enc
+  };
+  applyOverrides(info, opt);
+  const built = buildName(fileName, info, opt);
+  const stat = { ins:0, del:0, insMark:0, merge:0, comments:0, parts:[], cues, subtitle:true, encoding: enc };
+  return { bytes: u8, stat, info, built, origName: fileName };
 }
 
 /* ============================================================
@@ -803,7 +870,9 @@ function optFromUi(){
     yearMode: document.getElementById("optYear").value,
     fixedYear: "2026",
     dropComments: document.getElementById("optDropComments").checked,
-    keepTrack: document.getElementById("optKeepTrack").checked
+    keepTrack: document.getElementById("optKeepTrack").checked,
+    trans: (document.getElementById("optTrans").value || "").trim(),
+    rev: (document.getElementById("optRev").value || "").trim()
   };
 }
 
@@ -817,10 +886,16 @@ function render(){
     }
     const s = r.stat;
     const tags = [];
-    if (s.ins) tags.push('<span class="tag ok">接受插入 ' + s.ins + '</span>');
-    if (s.del) tags.push('<span class="tag ok">移除删除 ' + s.del + '</span>');
-    if (s.merge) tags.push('<span class="tag ok">合并段落 ' + s.merge + '</span>');
-    if (!s.ins && !s.del && !s.merge) tags.push('<span class="tag">没有修订</span>');
+    if (s.subtitle){
+      tags.push('<span class="tag ok">字幕 ' + (s.cues || 0) + ' 条</span>');
+      tags.push('<span class="tag">只改名，内容未改动</span>');
+      if (s.encoding && s.encoding !== "utf-8") tags.push('<span class="tag">按 ' + esc(s.encoding) + ' 读取</span>');
+    } else {
+      if (s.ins) tags.push('<span class="tag ok">接受插入 ' + s.ins + '</span>');
+      if (s.del) tags.push('<span class="tag ok">移除删除 ' + s.del + '</span>');
+      if (s.merge) tags.push('<span class="tag ok">合并段落 ' + s.merge + '</span>');
+      if (!s.ins && !s.del && !s.merge) tags.push('<span class="tag">没有修订</span>');
+    }
     if (r.built.changes.length) r.built.changes.forEach(function(c){ tags.push('<span class="tag warn">' + esc(c) + '</span>'); });
     return '<div class="row">' +
       '<div class="fn old">' + esc(r.origName) + '</div>' +
@@ -839,9 +914,10 @@ async function handleFiles(fileList){
     const rec = { origName: f.name };
     try {
       if (/\.doc$/i.test(f.name)) throw new Error("老式 .doc 读不了，请先「另存为 .docx」");
-      if (!/\.docx$/i.test(f.name)) throw new Error("只支持 .docx");
+      const isSub = /\.(srt|vtt)$/i.test(f.name);
+      if (!isSub && !/\.docx$/i.test(f.name)) throw new Error("只支持 .docx / .srt / .vtt");
       const buf = await f.arrayBuffer();
-      const r = await processDocx(buf, f.name, opt);
+      const r = isSub ? await processSubtitle(buf, f.name, opt) : await processDocx(buf, f.name, opt);
       Object.assign(rec, r);
     } catch (e){
       rec.error = e && e.message ? e.message : String(e);
@@ -885,7 +961,7 @@ function bind(){
     RESULTS.length = 0; render();
   });
 
-  ["optMast","optMark","optPos","optYear","optDropComments","optKeepTrack"].forEach(function(id){
+  ["optMast","optMark","optPos","optYear","optDropComments","optKeepTrack","optTrans","optRev"].forEach(function(id){
     document.getElementById(id).addEventListener("change", function(){
       // 改设置后重算文件名（不重新解析文档）
       RESULTS.forEach(function(r){
@@ -899,7 +975,8 @@ function bind(){
 
 window.__core = {
   parseZip, rebuildZip, acceptRevisionsInXml, stripCommentsInXml, killTrackChanges,
-  paraTexts, buildName, processDocx, readEntry, crc32, _W: W
+  paraTexts, buildName, processDocx, processSubtitle, decodeTextSmart, subtitleTexts,
+  readEntry, crc32, handleFiles, RESULTS, _W: W
 };
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
