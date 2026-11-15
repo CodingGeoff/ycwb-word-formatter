@@ -571,6 +571,28 @@ function docYear(coreXml){
    文件名规范化
    ============================================================ */
 const SEP = "[\\-－—–_\\s丨|｜.、]";
+/* 标题清洗：去掉「标题：」「（标题）」这类残留标记 */
+function cleanTitle(t){
+  if (!t) return "";
+  let s = String(t).trim();
+  for (let i = 0; i < 4; i++){
+    const prev = s;
+    // ① 任何位置的中英文括注：（标题）(标题)【标题】[标题]
+    s = s.replace(/[（(【\[]\s*(?:标\s*题|题\s*目)\s*[)）】\]]/g, "");
+    // ② 开头的「标题：/标题:/标题-/标题、」
+    s = s.replace(/^\s*(?:标\s*题|题\s*目)\s*[：:、,，.。|｜\-－—–_]+\s*/, "");
+    // ③ 开头孤零零一个「标题 」再接空格/正文
+    s = s.replace(/^\s*(?:标\s*题|题\s*目)\s+/, "");
+    // ④ 首尾残留的分隔符
+    s = s.replace(/^[\s：:、,，.。|｜\-－—–_]+/, "").replace(/[\s：:、,，.。|｜\-－—–_]+$/, "");
+    s = s.trim();
+    if (s === prev) break;
+  }
+  // ⑤ 整个标题只剩「标题/题目」这个占位词
+  if (/^(?:标\s*题|题\s*目)$/.test(s)) return "";
+  return s;
+}
+
 function buildName(rawName, info, opt){
   const changes = [];
   let base = rawName, ext = "";
@@ -654,7 +676,9 @@ function buildName(rawName, info, opt){
   if (!trans) changes.push("⚠ 没找到译者");
   if (!rev)   changes.push("⚠ 没找到审校");
 
-  const title = rest.replace(new RegExp("^" + SEP + "+|" + SEP + "+$", "g"), "").trim();
+  const rawTitle = rest.replace(new RegExp("^" + SEP + "+|" + SEP + "+$", "g"), "").trim();
+  const title = cleanTitle(rawTitle);
+  if (title !== rawTitle) changes.push("标题去掉「标题：/（标题）」标记");
 
   // ---- ⑤ 拼装 ----
   const parts = [];
@@ -1005,7 +1029,7 @@ function bind(){
 
 window.__core = {
   parseZip, rebuildZip, acceptRevisionsInXml, stripCommentsInXml, killTrackChanges,
-  paraTexts, buildName, processDocx, processSubtitle, decodeTextSmart, subtitleTexts,
+  paraTexts, buildName, cleanTitle, processDocx, processSubtitle, decodeTextSmart, subtitleTexts,
   readEntry, crc32, handleFiles, RESULTS, _W: W
 };
 
