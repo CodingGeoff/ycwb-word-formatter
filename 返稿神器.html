@@ -198,7 +198,7 @@
       <li><b>批注</b>：原样保留（勾了才删）。</li>
       <li><b>文件名格式</b>：<code>YYYYMMDD-报纸名返稿-标题-译者译-审校审.docx</code></li>
       <li><b>日期</b>：一律补齐成 8 位。八位不动；六位 <code>261114</code> → <code>20261114</code>；四位 <code>1114</code> → <code>20261114</code>。</li>
-      <li><b>译者 / 审校</b>：先认正文最后那行署名（<code>翻译 | 某某</code>、<code>审校 | 某某</code>，分隔符写 <code>|</code> <code>：</code> 空格都行，合在一行也认）；正文没写，再从文件名尾巴补。</li>
+      <li><b>译者 / 审校</b>：先认正文最后那行署名——<code>翻译/译者/译文/英译/中译</code>、<code>审校/校对/审阅/审核/复审/终审/责编</code>，<b>单字的 <code>译</code> / <code>审</code> 也认</b>；分隔符 <code>|</code> <code>：</code> 空格都行，几个角色挤一行也认。正文没写，再从文件名尾巴补。</li>
       <li><b>字幕 .srt / .vtt</b>：没有修订可接受，所以只做改名——日期补 8 位、加「返稿」、补译者审校。
         文件内容一个字节都不动，原样下载。</li>
       <li>老式 <code>.doc</code>（二进制）读不了，请先在 Word 里「另存为 .docx」。</li>
@@ -551,6 +551,19 @@ const ROLE_SEP = "(?:[ \\t\\u3000]*[|｜:：/／、\\-—–~～][ \\t\\u3000]*|
 function roleRe(kind){
   return new RegExp(ROLE_LABEL[kind] + ROLE_SEP + "(" + ROLE_NAME + ")", "g");
 }
+/* 单字标签「译 | 某某」「审 | 某某」：长标签全都没命中时才用。
+   两道防护：① 前面必须是行首或分隔符，免得「翻译」里的「译」被当成标签；
+            ② 名字至少 2 个汉字，且不以「了/的/是/在…」开头，免得「他审了一遍」被认成「了一遍」 */
+const ROLE_SHORT = { trans: "译", rev: "审" };
+const ROLE_HEAD_STOP = "了的是在我他她它们这那有不和与就也都还又很最更把被给对从向为以及或而且但却则并再已将要会能可需须先后";
+function roleReShort(kind){
+  return new RegExp(
+    "(?:^|[\\s\u3000|｜:：/／、\\-—–~～>])" + ROLE_SHORT[kind] +
+    "[ \\t\u3000]*(?:[|｜:：/／、\\-—–~～][ \\t\u3000]*|[ \\t\u3000]+)" +
+    "(?![" + ROLE_HEAD_STOP + "])" +
+    "((?:(?!(?:" + ROLE_STOP + "))[\\u4e00-\\u9fa5·]){2,6}" +
+    "|[A-Za-z][A-Za-z.\\-'’]*(?:[ ][A-Za-z][A-Za-z.\\-'’]*){0,2})", "g");
+}
 function tidyName(s){
   return String(s || "")
     .replace(/^[\s\u3000|｜:：/／、\-—–~～]+/, "")
@@ -568,10 +581,12 @@ function lastRole(text, re){
 /* 署名在文末：从最后一段往前逐段找（逐段扫，避免空值行把下一段正文吃成名字），
    都找不到再认「徐芷晴 译」这种行尾写法 */
 function pickRole(texts, kind){
-  const re = roleRe(kind);
-  for (let i = texts.length - 1; i >= 0; i--){
-    const v = lastRole(texts[i], re);
-    if (v) return v;
+  // 先用完整标签（翻译/译者/审校/校对…）扫一遍，全都落空再退到单字「译」「审」
+  for (const re of [roleRe(kind), roleReShort(kind)]){
+    for (let i = texts.length - 1; i >= 0; i--){
+      const v = lastRole(texts[i], re);
+      if (v) return v;
+    }
   }
   return pickRoleTail(texts, kind);
 }
