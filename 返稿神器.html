@@ -669,6 +669,25 @@ function buildName(rawName, info, opt){
   }
   rev   = grabTail(new RegExp(SEP + "?([^" + SEP.slice(1, -1) + "]{1,10}?)\\s*审$"));
   trans = grabTail(new RegExp(SEP + "?([^" + SEP.slice(1, -1) + "]{1,10}?)\\s*译$"));
+  // ③-b 兜底：文件名尾巴带杂字也要认，如「黄嘉嘉译.」「郑奕玲审docx」「某某审。」
+  const SEPIN = SEP.slice(1, -1);
+  function grabLoose(ch){
+    const parts = rest.split(new RegExp(SEP + "+"));
+    for (let i = parts.length - 1; i >= 0 && i >= parts.length - 5; i--){
+      const m = parts[i].match(new RegExp(
+        "^([^\\s" + SEPIN + "]{1,8}?)\\s*" + ch + "\\s*(?:\\.|。|、|,|，|docx|doc|DOCX|DOC)?$", "i"));
+      if (m && m[1]){
+        parts.splice(i, 1);
+        // 顺手把残留的扩展名片段清掉（如「…译.doc.docx」改过名的情况）
+        while (parts.length && /^(?:docx?|pdf|txt)$/i.test(parts[parts.length - 1].trim())) parts.pop();
+        rest = parts.filter(Boolean).join("-");
+        return m[1].trim();
+      }
+    }
+    return null;
+  }
+  if (!rev)   { const v = grabLoose("审"); if (v){ rev = v; changes.push("审校取自文件名：" + v); } }
+  if (!trans) { const v = grabLoose("译"); if (v){ trans = v; changes.push("译者取自文件名：" + v); } }
 
   // ---- ④ 缺的从正文补 ----
   if (!trans && info.translator){ trans = info.translator; changes.push("译者取自正文：" + trans); }
