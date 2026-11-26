@@ -198,7 +198,7 @@
       <li><b>批注</b>：原样保留（勾了才删）。</li>
       <li><b>文件名格式</b>：<code>YYYYMMDD-报纸名返稿-标题-译者译-审校审.docx</code></li>
       <li><b>日期</b>：一律补齐成 8 位。八位不动；六位 <code>261114</code> → <code>20261114</code>；四位 <code>1114</code> → <code>20261114</code>。</li>
-      <li><b>译者 / 审校</b>：文件名里没有，就去正文里找「翻译|某某」「审校|某某」那一行补进来。</li>
+      <li><b>译者 / 审校</b>：先认正文最后那行署名——<code>翻译/译者/译文/英译/中译</code>、<code>审校/校对/审阅/审核/复审/终审/责编</code>，<b>单字的 <code>译</code> / <code>审</code> 也认</b>；分隔符 <code>|</code> <code>：</code> 空格都行，几个角色挤一行也认。正文没写，再从文件名尾巴补。</li>
       <li><b>字幕 .srt / .vtt</b>：没有修订可接受，所以只做改名——日期补 8 位、加「返稿」、补译者审校。
         文件内容一个字节都不动，原样下载。</li>
       <li>老式 <code>.doc</code>（二进制）读不了，请先在 Word 里「另存为 .docx」。</li>
@@ -535,26 +535,67 @@ function paraTexts(xmlText){
   }).filter(function(s){ return s.trim(); });
 }
 
-const ROLE = {
-  trans: /(?:翻\s*译|译\s*者)\s*[|｜:：]\s*([^\s|｜:：，,。；;]{1,20})/,
-  rev  : /(?:审\s*校|校\s*对|审\s*核|责\s*任\s*编\s*辑|责\s*编)\s*[|｜:：]\s*([^\s|｜:：，,。；;]{1,20})/
+/* ---- 正文末尾的署名行：翻译 | 某某、审校 | 某某 ---- */
+const ROLE_LABEL = {
+  trans: "(?:翻\\s*译|译\\s*者|译\\s*文|英\\s*译|中\\s*译|英\\s*文\\s*翻\\s*译|中\\s*文\\s*翻\\s*译)",
+  rev  : "(?:审\\s*校|校\\s*对|审\\s*阅|审\\s*核|复\\s*审|复\\s*校|终\\s*审|责\\s*任\\s*编\\s*辑|责\\s*编)"
 };
-function pickRole(texts, re){
-  // 先找「翻译|某某」这种整行
-  for (let i = texts.length - 1; i >= 0; i--){
-    const t = texts[i].trim();
-    if (t.length > 40) continue;
-    const m = t.match(re);
-    if (m) return m[1].trim();
-  }
-  return null;
+// 名字：1~6 个汉字（不能把「审校」「出品」这类词吃进去），或英文名
+const ROLE_STOP = "翻译|译者|译文|审校|校对|审阅|审核|责编|责任编辑|出品|文字|图片|编辑|策划|监制|统筹"
+                + "|工作室|工作|小组|团队|部门|单位|公司|中心|协会|学院|大学|项目|计划|活动|平台|工具"
+                + "|字幕|文件|文档|内容|要求|说明|批注|版本|规范|质量|水平|标准|服务|软件|功能|文章|稿件|视频|文本|详细|如下|统计|记录|信息";
+const ROLE_NAME = "(?:(?!(?:" + ROLE_STOP + "))[\\u4e00-\\u9fa5·]){1,6}"
+                + "|[A-Za-z][A-Za-z.\\-'’]*(?:[ ][A-Za-z][A-Za-z.\\-'’]*){0,2}";
+// 分隔符：| ｜ : ： / ／ 、 - — – ~ ～ 或纯空白（含全角空格）
+const ROLE_SEP = "(?:[ \\t\\u3000]*[|｜:：/／、\\-—–~～][ \\t\\u3000]*|[ \\t\\u3000]+)";
+function roleRe(kind){
+  return new RegExp(ROLE_LABEL[kind] + ROLE_SEP + "(" + ROLE_NAME + ")", "g");
 }
-function pickRoleTail(texts){
-  // 「徐芷晴 译」这种行尾写法
+/* 单字标签「译 | 某某」「审 | 某某」：长标签全都没命中时才用。
+   两道防护：① 前面必须是行首或分隔符，免得「翻译」里的「译」被当成标签；
+            ② 名字至少 2 个汉字，且不以「了/的/是/在…」开头，免得「他审了一遍」被认成「了一遍」 */
+const ROLE_SHORT = { trans: "译", rev: "审" };
+const ROLE_HEAD_STOP = "了的是在我他她它们这那有不和与就也都还又很最更把被给对从向为以及或而且但却则并再已将要会能可需须先后";
+function roleReShort(kind){
+  return new RegExp(
+    "(?:^|[\\s\u3000|｜:：/／、\\-—–~～>])" + ROLE_SHORT[kind] +
+    "[ \\t\u3000]*(?:[|｜:：/／、\\-—–~～][ \\t\u3000]*|[ \\t\u3000]+)" +
+    "(?![" + ROLE_HEAD_STOP + "])" +
+    "((?:(?!(?:" + ROLE_STOP + "))[\\u4e00-\\u9fa5·]){2,6}" +
+    "|[A-Za-z][A-Za-z.\\-'’]*(?:[ ][A-Za-z][A-Za-z.\\-'’]*){0,2})", "g");
+}
+function tidyName(s){
+  return String(s || "")
+    .replace(/^[\s\u3000|｜:：/／、\-—–~～]+/, "")
+    .replace(/[\s\u3000|｜:：/／、\-—–~～。，,.;；]+$/, "").trim();
+}
+function lastRole(text, re){
+  re.lastIndex = 0;
+  let m, last = null;
+  while ((m = re.exec(text))){
+    if (m[1] && tidyName(m[1])) last = m[1];
+    if (re.lastIndex === m.index) re.lastIndex++;
+  }
+  return last ? tidyName(last) : null;
+}
+/* 署名在文末：从最后一段往前逐段找（逐段扫，避免空值行把下一段正文吃成名字），
+   都找不到再认「徐芷晴 译」这种行尾写法 */
+function pickRole(texts, kind){
+  // 先用完整标签（翻译/译者/审校/校对…）扫一遍，全都落空再退到单字「译」「审」
+  for (const re of [roleRe(kind), roleReShort(kind)]){
+    for (let i = texts.length - 1; i >= 0; i--){
+      const v = lastRole(texts[i], re);
+      if (v) return v;
+    }
+  }
+  return pickRoleTail(texts, kind);
+}
+function pickRoleTail(texts, kind){
+  const ch = kind === "rev" ? "审" : "译";
   for (let i = texts.length - 1; i >= 0; i--){
     const t = texts[i].trim();
     if (t.length > 30) continue;
-    let m = t.match(/^([\u4e00-\u9fa5]{2,4})\s*译\s*$/);
+    const m = t.match(new RegExp("^([\\u4e00-\\u9fa5]{2,4})\\s*" + ch + "\\s*[。.]?$"));
     if (m) return m[1];
   }
   return null;
@@ -669,10 +710,39 @@ function buildName(rawName, info, opt){
   }
   rev   = grabTail(new RegExp(SEP + "?([^" + SEP.slice(1, -1) + "]{1,10}?)\\s*审$"));
   trans = grabTail(new RegExp(SEP + "?([^" + SEP.slice(1, -1) + "]{1,10}?)\\s*译$"));
+  // ③-b 兜底：文件名尾巴带杂字也要认，如「黄嘉嘉译.」「郑奕玲审docx」「某某审。」
+  const SEPIN = SEP.slice(1, -1);
+  function grabLoose(ch){
+    const parts = rest.split(new RegExp(SEP + "+"));
+    for (let i = parts.length - 1; i >= 0 && i >= parts.length - 5; i--){
+      const m = parts[i].match(new RegExp(
+        "^([^\\s" + SEPIN + "]{1,8}?)\\s*" + ch + "\\s*(?:\\.|。|、|,|，|docx|doc|DOCX|DOC)?$", "i"));
+      if (m && m[1]){
+        parts.splice(i, 1);
+        // 顺手把残留的扩展名片段清掉（如「…译.doc.docx」改过名的情况）
+        while (parts.length && /^(?:docx?|pdf|txt)$/i.test(parts[parts.length - 1].trim())) parts.pop();
+        rest = parts.filter(Boolean).join("-");
+        return m[1].trim();
+      }
+    }
+    return null;
+  }
+  if (!rev)   { const v = grabLoose("审"); if (v){ rev = v; changes.push("审校取自文件名：" + v); } }
+  if (!trans) { const v = grabLoose("译"); if (v){ trans = v; changes.push("译者取自文件名：" + v); } }
 
-  // ---- ④ 缺的从正文补 ----
-  if (!trans && info.translator){ trans = info.translator; changes.push("译者取自正文：" + trans); }
-  if (!rev && info.reviewer){ rev = info.reviewer; changes.push("审校取自正文：" + rev); }
+  // ---- ④ 译者/审校：正文末尾那行署名优先，文件名兜底 ----
+  if (info.translator && info.translator !== trans){
+    changes.push(trans
+      ? ("译者以正文署名为准：" + info.translator + "（文件名写的是 " + trans + "）")
+      : ("译者取自正文署名：" + info.translator));
+    trans = info.translator;
+  }
+  if (info.reviewer && info.reviewer !== rev){
+    changes.push(rev
+      ? ("审校以正文署名为准：" + info.reviewer + "（文件名写的是 " + rev + "）")
+      : ("审校取自正文署名：" + info.reviewer));
+    rev = info.reviewer;
+  }
   if (!trans) changes.push("⚠ 没找到译者");
   if (!rev)   changes.push("⚠ 没找到审校");
 
@@ -770,8 +840,8 @@ async function processDocx(buf, fileName, opt){
   // 角色 + 年份
   const texts = mainXml ? paraTexts(mainXml) : [];
   const info = {
-    translator: pickRole(texts, ROLE.trans) || pickRoleTail(texts),
-    reviewer:   pickRole(texts, ROLE.rev),
+    translator: pickRole(texts, "trans"),
+    reviewer:   pickRole(texts, "rev"),
     year: byName["docProps/core.xml"]
       ? docYear(dec8.decode(await readEntry(z, byName["docProps/core.xml"])))
       : null
@@ -827,8 +897,8 @@ async function processSubtitle(buf, fileName, opt){
   const lines = subtitleTexts(text);
   const cues = (text.match(/-->/g) || []).length;
   const info = {
-    translator: pickRole(lines, ROLE.trans) || pickRoleTail(lines) || null,
-    reviewer:   pickRole(lines, ROLE.rev) || null,
+    translator: pickRole(lines, "trans") || null,
+    reviewer:   pickRole(lines, "rev") || null,
     year: null,
     encoding: enc
   };
