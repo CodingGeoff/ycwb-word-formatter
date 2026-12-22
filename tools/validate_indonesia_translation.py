@@ -12,6 +12,14 @@ W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'; R='http://sche
 
 def fail(msg): raise AssertionError(msg)
 
+def registered_domain(host):
+    host=(host or '').lower().removeprefix('www.')
+    labels=host.split('.')
+    common_two_part_suffixes={'com.cn','gov.cn','org.cn','net.cn','edu.cn','co.uk','org.uk','gov.uk','com.au','net.au','org.au','co.jp','com.sg','com.hk','com.tw','com.my','co.id','com.id'}
+    if len(labels)>=3 and '.'.join(labels[-2:]) in common_two_part_suffixes:
+        return '.'.join(labels[-3:])
+    return '.'.join(labels[-2:]) if len(labels)>=2 else host
+
 def main():
     src=Document(SRC); doc=Document(OUT)
     src_nonempty=[p.text for p in src.paragraphs if p.text.strip()]
@@ -93,11 +101,11 @@ def main():
         assert all(a and a[0].isalnum() and a[-1].isalnum() for a in anchors), f'Anchor includes punctuation: {anchors}'
         assert len(links)>=25, f'Expected 25+ linked source pages, got {len(links)}'
         unique_urls={url for _,url in links}
-        domains={urlparse(url).hostname for _,url in links}
+        domains={registered_domain(urlparse(url).hostname) for _,url in links}
         assert len(unique_urls)>=23, f'Expected 23+ distinct source pages, got {len(unique_urls)}'
-        assert len(domains)>=16, f'Not enough distinct English-domain sources: {domains}'
+        assert len(domains)>=29, f'Expected at least 29 distinct registered English websites for 34 comments, got {len(domains)}: {domains}'
         assert any('UNESCO' in title for title,_ in links)
-        assert any('GDToday' in title for title,_ in links)
+        assert any('Guangdong Paper Cutting' in title for title,_ in links)
         # Main source URL must be a real external hyperlink in the document part.
         ext=[r.get('Target') for r in relxml if r.get('Type','').endswith('/hyperlink')]
         assert any(x==ps[24].text for x in ext), 'Original-source link not clickable'
@@ -112,7 +120,7 @@ def main():
     print(f'- Source body paragraphs matched exactly: {len(cn_source)}')
     print(f'- English body paragraphs present: {len(en_output)}')
     print(f'- Terminology comments: {len(comments)} (authors 臻; 10.5 pt)')
-    print(f'- Linked English source pages: {len(links)} across {len(domains)} domains')
+    print(f'- Linked English source pages: {len(links)} across {len(domains)} distinct registered domains')
     print(f'- Comment anchors checked: {len(anchors)}; Chinese quote runs checked')
     print(f'- Typography, paragraph layout, credits and clickable repository source link checked')
 
