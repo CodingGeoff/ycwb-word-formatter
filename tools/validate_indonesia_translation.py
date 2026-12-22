@@ -5,7 +5,7 @@ from docx import Document
 from urllib.parse import urlparse
 import re, sys
 
-ROOT=Path('/home/user/work/github-latest')
+ROOT=Path(__file__).resolve().parent.parent
 SRC=ROOT/'raw (source text)/261222-2丨“粤韵潮声 广货传艺”广东民间艺术团交流展演活动（印尼专场）落幕.docx'
 OUT=ROOT/'raw-v2/20261113-羊城晚报-“粤韵潮声 广货传艺”广东民间艺术团交流展演活动（印尼专场）落幕-陈冠臻译.docx'
 W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'; R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'; PKG='http://schemas.openxmlformats.org/package/2006/relationships'

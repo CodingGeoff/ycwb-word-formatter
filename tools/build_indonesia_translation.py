@@ -11,7 +11,7 @@ from docx.oxml.ns import qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from lxml import etree
 
-ROOT = Path('/home/user/work/github-latest')
+ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'raw (source text)/261222-2丨“粤韵潮声 广货传艺”广东民间艺术团交流展演活动（印尼专场）落幕.docx'
 OUT = ROOT / 'raw-v2/20261113-羊城晚报-“粤韵潮声 广货传艺”广东民间艺术团交流展演活动（印尼专场）落幕-陈冠臻译.docx'
 SOURCE_URL = 'https://github.com/CodingGeoff/ycwb-word-formatter/blob/0458d3f6ec1ca2b34618851a52a9ec3171af02fd/raw%20%28source%20text%29/261222-2%E4%B8%A8%E2%80%9C%E7%B2%A4%E9%9F%B5%E6%BD%AE%E5%A3%B0%20%E5%B9%BF%E8%B4%A7%E4%BC%A0%E8%89%BA%E2%80%9D%E5%B9%BF%E4%B8%9C%E6%B0%91%E9%97%B4%E8%89%BA%E6%9C%AF%E5%9B%A2%E4%BA%A4%E6%B5%81%E5%B1%95%E6%BC%94%E6%B4%BB%E5%8A%A8%EF%BC%88%E5%8D%B0%E5%B0%BC%E4%B8%93%E5%9C%BA%EF%BC%89%E8%90%BD%E5%B9%95.docx'
