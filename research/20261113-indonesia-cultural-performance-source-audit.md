@@ -50,7 +50,7 @@ Executed `python tools/validate_indonesia_translation.py` after rebuilding the D
 
 - PASS: all 8 non-title Chinese body paragraphs match the repository source exactly and in order; 8 English paragraphs alternate with them.
 - PASS: title, unchanged Chinese credits, blank translator/reviewer credit fields, and clickable commit-pinned GitHub source link are present.
-- PASS: **34 comments**; author `臻`; comment text 10.5 pt; exact comment ranges; all 34 comments contain clickable source-title hyperlinks.
+- PASS: **34 comments**; author `臻`; comment text 10.5 pt; exact comment ranges; all 34 comments contain external source-title hyperlinks, explicitly styled blue and underlined, with external relationship targets verified.
 - PASS: 34 linked source references across 17 distinct hostnames (23 unique URLs); every source page used above was manually opened and reviewed for relevance and scope.
 - PASS: English straight quotes/apostrophes; Chinese quotation marks isolated in their own runs with SimSun in `ascii`, `hAnsi` and `eastAsia` font slots.
 - PASS: 12 pt body/title text; centered bold titles; justified body; 24 pt first-line indent; 1.5 line spacing.

@@ -64,6 +64,7 @@ def main():
         assert all(c.get('{%s}author'%W)=='臻' for c in comments), 'Comment author mismatch'
         doc_rel={r.get('Id'):r.get('Target') for r in relxml}
         c_rel={r.get('Id'):r.get('Target') for r in crelxml}
+        c_rel_mode={r.get('Id'):r.get('TargetMode') for r in crelxml}
         doc_comments_rel=[r for r in relxml if r.get('Type','').endswith('/comments')]
         assert len(doc_comments_rel)==1
         links=[]; anchors=[]
@@ -82,7 +83,10 @@ def main():
             assert anchors, f'No anchored range for comment {cid}'
             for h in c.findall('.//{%s}hyperlink'%W):
                 relid=h.get('{%s}id'%R); assert relid in c_rel
-                title=''.join(h.itertext()); links.append((title,c_rel[relid]))
+                assert c_rel_mode.get(relid)=='External', f'Comment link {relid} is not an external clickable hyperlink'
+                title=''.join(h.itertext()); assert title.strip(), f'Comment link {relid} has no visible title'
+                assert h.find('.//{%s}color'%W) is not None and h.find('.//{%s}u'%W) is not None, f'Comment link {relid} is not visibly styled as a hyperlink'
+                links.append((title,c_rel[relid]))
         assert len(anchors)==len(comments), 'Comment ranges and comments do not match'
         # Every comment, including the four self-translation notes, must contain a clickable source-title link.
         assert all(c.find('.//{%s}hyperlink'%W) is not None for c in comments), 'Every terminology comment must have a clickable source link'

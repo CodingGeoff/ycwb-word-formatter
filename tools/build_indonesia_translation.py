@@ -212,9 +212,11 @@ def patch_comments(path, records):
                 rid=f'rId{next_rel}'; next_rel+=1
                 rel=etree.SubElement(relroot,'{%s}Relationship'%PKGREL)
                 rel.set('Id',rid); rel.set('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink'); rel.set('Target',url); rel.set('TargetMode','External')
-                h=etree.SubElement(p,'{%s}hyperlink'%WNS); h.set('{%s}id'%RNS,rid)
+                h=etree.SubElement(p,'{%s}hyperlink'%WNS); h.set('{%s}id'%RNS,rid); h.set('{%s}history'%WNS,'1')
                 run=etree.SubElement(h,'{%s}r'%WNS); rpr=etree.SubElement(run,'{%s}rPr'%WNS)
                 rstyle=etree.SubElement(rpr,'{%s}rStyle'%WNS); rstyle.set('{%s}val'%WNS,'Hyperlink')
+                color=etree.SubElement(rpr,'{%s}color'%WNS); color.set('{%s}val'%WNS,'0563C1')
+                underline=etree.SubElement(rpr,'{%s}u'%WNS); underline.set('{%s}val'%WNS,'single')
                 sz=etree.SubElement(rpr,'{%s}sz'%WNS); sz.set('{%s}val'%WNS,'21')
                 fonts=etree.SubElement(rpr,'{%s}rFonts'%WNS)
                 for key in ('ascii','hAnsi','eastAsia'): fonts.set('{%s}%s'%(WNS,key),'Times New Roman')
